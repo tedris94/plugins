@@ -1,0 +1,39 @@
+<?php
+defined( 'ABSPATH' ) || die();
+
+require_once WLSM_PLUGIN_DIR_PATH . 'includes/helpers/staff/WLSM_M_Staff_Transport.php';
+
+$stops_page_url = WLSM_M_Staff_Transport::get_stops_page_url();
+?>
+<div class="row">
+	<div class="col-md-12">
+		<div class="text-center wlsm-section-heading-block">
+			<span class="wlsm-section-heading">
+				<i class="fas fa-map-pin"></i>
+				<?php esc_html_e( 'Route Stops', 'school-management' ); ?>
+			</span>
+			<span class="float-md-right">
+			<?php if ( WLSM_M_Role::can( 'add_transport' ) ) : ?>
+				<a href="<?php echo esc_url( $stops_page_url . '&action=save' ); ?>" class="btn btn-sm btn-outline-light">
+					<i class="fas fa-plus-square"></i>&nbsp;
+					<?php echo esc_html__( 'Add New Stop', 'school-management' ); ?>
+				</a>
+			<?php endif; ?>
+			</span>
+		</div>
+		<div class="wlsm-table-block">
+			<table class="table table-hover table-bordered" id="wlsm-stops-table">
+				<thead>
+					<tr class="text-white bg-primary">
+						<th scope="col" class="text-nowrap"><?php esc_html_e( 'ID', 'school-management' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Stop Name', 'school-management' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Route', 'school-management' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Sequence', 'school-management' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Fare Override', 'school-management' ); ?></th>
+						<th scope="col" class="text-nowrap"><?php esc_html_e( 'Action', 'school-management' ); ?></th>
+					</tr>
+				</thead>
+			</table>
+		</div>
+	</div>
+</div>

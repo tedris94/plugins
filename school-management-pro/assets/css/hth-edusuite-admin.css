@@ -1,0 +1,56 @@
+.hth-edusuite-admin .hth-edusuite-dashboard {
+	margin-top: 16px;
+}
+
+.hth-edusuite-admin .hth-edusuite-subtitle {
+	color: #0D0D52;
+	font-size: 14px;
+	margin: 8px 0 24px;
+}
+
+.hth-edusuite-admin .hth-edusuite-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+	gap: 16px;
+	margin-bottom: 20px;
+}
+
+.hth-edusuite-admin .hth-edusuite-card {
+	background: #FFFFFF;
+	border: 1px solid #E5E7EB;
+	border-left: 4px solid #1A2BC2;
+	border-radius: 6px;
+	padding: 16px;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.hth-edusuite-admin .hth-edusuite-card h3 {
+	color: #0D0D52;
+	margin: 0 0 8px;
+	font-size: 16px;
+}
+
+.hth-edusuite-admin .hth-edusuite-card p {
+	color: #1B1C1E;
+	margin: 0 0 12px;
+}
+
+.hth-edusuite-admin .hth-edusuite-card .button-primary {
+	background: #1A2BC2;
+	border-color: #1A2BC2;
+}
+
+.hth-edusuite-admin .hth-edusuite-card .button-primary:hover,
+.hth-edusuite-admin .hth-edusuite-card .button-primary:focus {
+	background: #0D0D52;
+	border-color: #0D0D52;
+}
+
+.hth-edusuite-admin .hth-edusuite-note {
+	background: #F4F6FF;
+	border: 1px solid #D6DCFF;
+	border-left: 4px solid #1A2BC2;
+	padding: 12px 16px;
+	border-radius: 6px;
+	color: #1B1C1E;
+}

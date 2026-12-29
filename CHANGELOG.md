@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-29 — School Management Pro added
+
+### Ownership
+- Documented the purchased lifetime School Management Pro license and proprietary Hyperion Tech Hub / tedris94 maintenance
+- Recorded the later modifications, updates, added features, and admin/portal reconstruction
+
+### Added
+- School Management Pro / Hyperion EduSuite, including inventory, leave management, fee emails and reminders, Educare migration, parent/student portal additions, hostel/transport extensions, and the rebuilt admin dashboard
+
 ## 2026-12-29 — Current school plugin suite
 
 Repository refresh after the June 2025 snapshot.

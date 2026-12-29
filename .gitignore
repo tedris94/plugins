@@ -6,3 +6,7 @@ Thumbs.db
 .env
 wp-config.php
 vendor/composer/tmp-*
+cookies.txt
+demo-credentials.json
+**/tests/cookies.txt
+**/tests/demo-credentials.json

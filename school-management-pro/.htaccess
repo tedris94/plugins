@@ -1,0 +1,12 @@
+# Direct HTTP requests must not run plugin PHP or serve leftover artefacts.
+# WordPress still loads these files through PHP include, which does not use this rule.
+<IfModule mod_authz_core.c>
+	<FilesMatch "\.(php|log|sql|md|html)$">
+		Require all denied
+	</FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+	<FilesMatch "\.(php|log|sql|md|html)$">
+		Deny from all
+	</FilesMatch>
+</IfModule>
