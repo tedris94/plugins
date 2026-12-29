@@ -124,7 +124,6 @@ function educare_default_profiles($print = null, $template_details = false, $set
                         <h4><?php echo esc_html($current_user->display_name);?></h4>
                         <p class="text-secondary mb-1"><?php _e('Admin Profiles', 'educare-dashboard-profiles');?></p>
                         <p class="text-muted font-size-sm"><?php echo wp_kses_post( $biography );?></p>
-                        <a href="/admin"><button class="btn btn-primary"><?php _e('Dashboard', 'educare-dashboard-profiles');?></button></a>
                         <a href="<?php echo wp_logout_url(); ?>"><button class="btn btn-outline-primary"><?php _e('Logout', 'educare-dashboard-profiles');?></button></a>
                       </div>
                     </div>
@@ -244,7 +243,7 @@ function educare_default_profiles_layout($id = null, $roles = 'students') {
               <div class="card h-100">
                 <div class="card-body">
                   <div class="d-flex flex-column align-items-center text-center">
-                    <img src="<?php echo esc_url(educare_get_attachment($user_others->Photos));?>" alt="<?php echo esc_attr($user_data->Name);?>" class="rounded-circle" width="150">
+                    <img src="<?php echo esc_url(educare_get_attachment(isset($user_others->Photos) ? $user_others->Photos : null));?>" alt="<?php echo esc_attr($user_data->Name);?>" class="rounded-circle" width="150">
                     <div class="mt-3">
                       <h4><?php echo esc_html($user_data->Name);?></h4>
                       <p class="text-secondary mb-1"><?php _e('Students Profiles', 'educare');?></p>
@@ -586,7 +585,8 @@ function educare_default_profiles_layout($id = null, $roles = 'students') {
                   echo '<ol>';
                   
                   foreach ($subject as $sub => $optional) {
-                    if ($optional->optional) {
+                    // Check if $optional is an object and has the optional property
+                    if (is_object($optional) && property_exists($optional, 'optional') && $optional->optional) {
                       $optional_sybmbol = $optional_sub;
                     }
                     echo '<li>'.esc_html($sub).' '.esc_html($optional_sybmbol).'</li>';
@@ -672,12 +672,11 @@ function educare_default_profiles_layout($id = null, $roles = 'students') {
               <div class="card h-100">
                 <div class="card-body">
                   <div class="d-flex flex-column align-items-center text-center">
-                    <img src="<?php echo esc_url(educare_get_attachment($user_others->Photos));?>" alt="Admin" class="rounded-circle" width="150">
+                                          <img src="<?php echo esc_url(educare_get_attachment(isset($user_others->Photos) ? $user_others->Photos : null));?>" alt="Admin" class="rounded-circle" width="150">
                     <div class="mt-3">
                       <h4><?php echo esc_html($user_data->Name);?></h4>
                       <p class="text-secondary mb-1"><?php _e('Teachers Profiles', 'educare');?></p>
                       <p class="text-muted font-size-sm"><?php echo wp_kses_post( $biography );?></p>
-                      <a href="/admin"><button class="btn btn-primary"><?php _e('Dashboard', 'educare');?></button></a>
                       <a href="<?php echo wp_logout_url(); ?>"><button class="btn btn-outline-primary"><?php _e('Logout', 'educare');?></button></a>
                     </div>
                   </div>

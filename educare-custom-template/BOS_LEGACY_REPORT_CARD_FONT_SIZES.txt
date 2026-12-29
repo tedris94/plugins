@@ -1,0 +1,171 @@
+================================================================================
+BOS LEGACY REPORT CARD — FONT SIZES (REFERENCE)
+================================================================================
+Generated from plugin CSS as of the file versions in:
+  educare-custom-template/assets/css/report-card-style.css
+  educare-custom-template/assets/css/report-card-print.css
+Plus relevant /results context from:
+  educare/assets/css/results.css
+
+Units: pt = points (print-oriented); px = pixels (screen breakpoints); rem = root em.
+When two rules apply, the more specific or later rule wins (check DevTools).
+
+--------------------------------------------------------------------------------
+1) SCREEN — DEFAULT DESKTOP / TABLET (>768px), inside .result_body
+   (report-card-style.css unless noted)
+--------------------------------------------------------------------------------
+
+Global table cells (all td in card):
+  td { font-size: 9.5pt; line-height: 1.2; }
+
+Purple banner cells (inline background on td, grade sheet row 1, skills row 1):
+  td[style*="background-color"] { font-size: 11pt; }
+
+School address (under banner):
+  .school-address { font-size: 9.5pt !important; }
+
+STUDENT DETAILS
+  Table layout (.student-details-table):
+    Cells inherit global td 9.5pt (no separate font-size on td in base rule).
+  BOS legacy paragraph + photo layout:
+    .bos-legacy-result-sheet-title { font-size: 11pt; font-family: Times New Roman; }
+    .bos-legacy-student-details-wrap { font-size: 9.5pt; font-family: Times New Roman; }
+
+GRADE SHEET (.grade-sheet)
+  .grade-sheet table { font-size: 8pt; }
+  .grade-sheet td { (no font-size — inherits 8pt from table) }
+  Row 2 (column headers: S/N, Subjects, CA, etc.):
+    .grade-sheet table tr:nth-child(2) td { font-size: 7pt; }
+  Row 1 purple title row: matches purple td rule → 11pt (see above).
+
+KEY TO GRADING
+  Text block (single paragraph):
+    .grading-key--text-block .grading-key-inline-body {
+      font-size: 9.5pt; font-weight: bold; font-family: Times New Roman;
+    }
+  If table markup is used:
+    .grading-key table { font-size: 9.5pt; }
+    .grading-key td { font-size: 9pt; }
+    Purple header cells: font-size 11pt (grading-key td[style*="background-color: #573b8a"]).
+
+SKILLS / RATINGS (.skills)
+  Main matrix tables (.skills-table):
+    .skills table.skills-table { font-size: 9.5pt; }
+  Other skills tables:
+    .skills table:not(.skills-table) { font-size: 9.5pt; }
+  .skills tr td { font-size: 9pt; }
+
+REMARKS
+  Legacy text layout (BOS):
+    .remarks--legacy-text-layout { font-size: 9.5pt; font-family: Times New Roman; }
+  Generic remarks table (if used):
+    .remarks table / .remarks td — no base font-size in main block; inherit from global td 9.5pt.
+
+--------------------------------------------------------------------------------
+2) SCREEN — RESPONSIVE (report-card-style.css)
+--------------------------------------------------------------------------------
+
+@media screen and (max-width: 768px)
+  .school-address { font-size: 10px; }
+  .student-details-table { font-size: 11px; }
+  .grade-sheet table { font-size: 10px; }
+  .grading-key--text-block .grading-key-inline-body { font-size: 10px; }
+  .grading-key table { font-size: 11px; }
+  .overview table / .overview td { font-size: 11px; }
+  .remarks table { font-size: 11px; }
+  .skills table, .skills table.skills-table { font-size: 12px; }
+  .bos-legacy-result-sheet-title { font-size: 10pt; }  (inside 768px BOS block)
+
+@media screen and (max-width: 768px) and (orientation: landscape)
+  .grade-sheet table { font-size: 9px; }
+  .student-details-table { font-size: 10px; }
+
+@media screen and (max-width: 480px)
+  .result_body { font-size: 12px; }   /* container, not every child */
+  .school-address { font-size: 9px; }
+  .student-details-table { font-size: 10px; }
+  .student-details-table td { font-size: 9px; }
+  .grade-sheet table { font-size: 8px; }
+
+Touch / coarse pointer:
+  .no_print button { font-size: 14px; }
+
+--------------------------------------------------------------------------------
+3) PRINT (@media print) — report-card-print.css
+--------------------------------------------------------------------------------
+
+Global:
+  td { font-size: 9.5pt !important; line-height: 1.22; }
+  td[style*="background-color"] (purple): font-size 10.5pt;
+
+.school-address { font-size: 9.5pt; }
+
+STUDENT DETAILS (print)
+  .student-details-table td { font-size: 10pt; }
+  .bos-legacy-result-sheet-title { font-size: 11.5pt; }
+  .bos-legacy-student-details-wrap { font-size: 10pt; }
+
+GRADE SHEET (print) — explicit td sizes
+  .grade-sheet table { font-size: 8.75pt; }
+  .grade-sheet td { font-size: 8.25pt; }
+  .grade-sheet table tr:nth-child(2) td { font-size: 8.25pt; }  /* header row */
+
+SKILLS (print)
+  .skills table { font-size: 8.25pt; }
+  .skills tr td { font-size: 8pt; }
+  .skills tr th { font-size: 8.25pt; }
+
+KEY TO GRADING (print)
+  .grading-key--text-block .grading-key-inline-body { font-size: 9pt; bold; Times }
+  .grading-key table { font-size: 9pt; }
+  .grading-key td { font-size: 8.5pt; }
+  .grading-key td[style*="background-color: #573b8a"] { font-size: 10.5pt; }
+
+REMARKS (print)
+  .remarks table { font-size: 9.5pt; }
+  .remarks td { font-size: 9.5pt; }
+  .remarks--legacy-text-layout { font-size: 9pt; Times }
+  .remarks--legacy-text-layout .remarks-legacy-sign-heading { font-size: 8.5pt; }
+  .remarks--legacy-text-layout .remarks-legacy-sign-name,
+  .remarks--legacy-text-layout .remarks-legacy-date-line { font-size: 9.25pt; }
+
+OVERVIEW (print)
+  .overview td { font-size: 9.25pt; }
+  .overview td[colspan="6"] { font-size: 10.5pt; }
+
+--------------------------------------------------------------------------------
+4) /results PAGE (Educare results.css) — INTERACTION WITH BOS CARD
+--------------------------------------------------------------------------------
+
+These may apply to ancestors of .result_body on the public results page:
+
+  .educare_results .result_body { font-size: 10px; }   /* padding/margin context */
+  #educareResults { font-size: 1rem; }
+
+.result_body .grade_sheet td, .result_body .grade_sheet th (results.css):
+  No font-size set — only alignment, padding, border, white-space.
+
+So: BOS-specific sizes in report-card-style.css / report-card-print.css usually win for
+elements inside .grade-sheet, .skills, etc., because those rules target .grade-sheet /
+.skills explicitly. If something looks wrong on /results only, check computed styles in
+DevTools for competing rules from results.css or theme.
+
+--------------------------------------------------------------------------------
+5) QUICK CHEAT SHEET — GRADE SHEET td (most asked)
+--------------------------------------------------------------------------------
+
+SCREEN (default, .grade-sheet):
+  • Data area: inherits from .grade-sheet table → 8pt
+  • Column header row (row 2): 7pt
+  • Title row (row 1, purple): 11pt (via global purple td rule)
+
+PRINT:
+  • .grade-sheet td: 8.25pt
+  • Row 2 headers: 8.25pt
+  • Table element also has font-size 8.75pt
+
+MOBILE (≤768px): .grade-sheet table often 10px; (≤480px) 8px — see section 2.
+
+================================================================================
+END
+================================================================================

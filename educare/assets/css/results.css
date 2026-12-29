@@ -748,5 +748,161 @@ h2 small {
   background: rgba(255, 255, 0, 0.2);
 }
 
+/* Mobile Responsive Styles for Signatures */
+@media screen and (max-width: 768px) {
+	/* Make signature images larger and more visible on mobile - override inline width="100%" */
+	.educare_remarks table td.remarks-sign-field img,
+	.educare_remarks table td img[alt*="Sign"],
+	.educare_remarks table td img[alt*="signature"],
+	.educare_remarks table td img[alt*="Signature"],
+	.educare_remarks table td img[alt*="Master/Mistress Sign"],
+	.educare_remarks table td img[alt*="Principal Sign"] {
+		width: 120px !important;
+		min-width: 120px !important;
+		max-width: 150px !important;
+		height: auto !important;
+		display: block !important;
+		margin: 8px auto !important;
+		border: 2px solid #333 !important;
+		border-radius: 4px !important;
+		background: #fff !important;
+		padding: 4px !important;
+		box-shadow: 0 2px 8px rgba(0,0,0,0.15) !important;
+	}
+	
+	/* Make Master/Mistress signature cell wider on mobile */
+	.educare_remarks table td.remarks-sign-field {
+		width: auto !important;
+		min-width: 140px !important;
+		padding: 12px !important;
+		text-align: center !important;
+		vertical-align: middle !important;
+	}
+	
+	/* Target Principal signature cell (4th column in the 4th row - Principal signature row) */
+	.educare_remarks table tbody tr:nth-child(4) td:nth-child(4) {
+		width: auto !important;
+		min-width: 140px !important;
+		padding: 12px !important;
+		text-align: center !important;
+		vertical-align: middle !important;
+	}
+	
+	/* Ensure Principal signature image is also large */
+	.educare_remarks table tbody tr:nth-child(4) td:nth-child(4) img {
+		width: 120px !important;
+		min-width: 120px !important;
+		max-width: 150px !important;
+		height: auto !important;
+		display: block !important;
+		margin: 8px auto !important;
+		border: 2px solid #333 !important;
+		border-radius: 4px !important;
+		background: #fff !important;
+		padding: 4px !important;
+		box-shadow: 0 2px 8px rgba(0,0,0,0.15) !important;
+	}
+	
+	/* Adjust table layout for better mobile display */
+	.educare_remarks table {
+		font-size: 14px !important;
+		width: 100% !important;
+	}
+	
+	.educare_remarks table td {
+		padding: 10px 8px !important;
+		word-break: break-word !important;
+		white-space: normal !important;
+	}
+	
+	/* Make signature label more prominent */
+	.educare_remarks table td.remarks-sign,
+	.educare_remarks table td.remarks_sign {
+		font-weight: 600 !important;
+		font-size: 13px !important;
+		padding: 10px 8px !important;
+	}
+	
+	/* Ensure signature cells don't collapse on mobile */
+	.educare_remarks table td.remarks-sign-field,
+	.educare_remarks table tbody tr:nth-child(4) td:nth-child(4) {
+		white-space: nowrap !important;
+	}
+}
 
+/* Additional Rattings Table Mobile Optimization */
+@media screen and (max-width: 768px) {
+	/* Ensure rattings container is scrollable on mobile */
+	#educareResults .rattings-table-wrapper {
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+		width: 100%;
+		margin: 10px 0;
+	}
+	
+	/* Make sure the table doesn't overflow */
+	#educareResults .rattings-table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+	
+	/* Ensure input fields are visible and touchable */
+	#educareResults .rattings-table input[type="text"] {
+		font-size: 16px !important;
+		padding: 10px 8px !important;
+		width: 100% !important;
+		min-width: 80px !important;
+		box-sizing: border-box !important;
+		-webkit-appearance: none !important;
+		appearance: none !important;
+		background-color: #fff !important;
+		border: 1px solid #8c8f94 !important;
+		border-radius: 4px !important;
+	}
+	
+	#educareResults .rattings-table input[type="text"]:focus {
+		outline: 2px solid #2271b1 !important;
+		outline-offset: 0 !important;
+		border-color: #2271b1 !important;
+	}
+	
+	/* Adjust table headers for mobile */
+	#educareResults .rattings-table thead th {
+		position: sticky;
+		top: 0;
+		background: #fff;
+		z-index: 10;
+	}
+	
+	/* Better spacing for mobile */
+	#educareResults .container {
+		margin: 20px 10px;
+	}
+	
+	#educareResults .content {
+		padding: 20px 10px;
+	}
+}
+
+@media screen and (max-width: 576px) {
+	/* Extra small devices - ensure everything is visible */
+	#educareResults .rattings-table-wrapper {
+		margin: 10px -10px;
+		width: calc(100% + 20px);
+	}
+	
+	#educareResults .rattings-table input[type="text"] {
+		font-size: 16px !important;
+		padding: 8px 6px !important;
+		min-width: 70px !important;
+	}
+	
+	#educareResults .container {
+		margin: 10px 5px;
+	}
+	
+	#educareResults .content {
+		padding: 15px 5px;
+	}
+}
 

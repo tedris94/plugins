@@ -8,6 +8,74 @@ if (!defined('ABSPATH')) {
 require_once(EDUCARE_INC.'database/default-settings.php');
 
 /**
+ * Restore educare_info inside the Settings row when missing (e.g. manual SQL REPLACE of wp_*_educare_settings).
+ * Without this, educare_database_check() treats the DB as "old or corrupt" and the admin "update" button drops tables.
+ *
+ * @since 1.2.0
+ * @return void
+ */
+function educare_fix_settings_educare_info_meta() {
+	static $done = false;
+	if ( $done ) {
+		return;
+	}
+	$done = true;
+
+	global $wpdb;
+	$table = $wpdb->prefix . 'educare_settings';
+	if ( $wpdb->get_var( "SHOW TABLES LIKE '$table'" ) != $table ) {
+		return;
+	}
+
+	$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, data FROM $table WHERE list = %s LIMIT 1", 'Settings' ) );
+	if ( ! $row || $row->data === null || $row->data === '' ) {
+		return;
+	}
+
+	$data = json_decode( $row->data, false );
+	if ( ! is_object( $data ) ) {
+		return;
+	}
+
+	$defaults = array(
+		'version'          => '1.2.0',
+		'educare_settings' => EDUCARE_SETTINGS_VERSION,
+		'educare_results'  => EDUCARE_RESULTS_VERSION,
+		'package'          => 'pro',
+	);
+
+	$needs_save = false;
+	if ( ! isset( $data->educare_info ) || ! is_object( $data->educare_info ) ) {
+		$data->educare_info = (object) $defaults;
+		$needs_save         = true;
+	} else {
+		$info = $data->educare_info;
+		foreach ( $defaults as $key => $val ) {
+			if ( ! isset( $info->$key ) || $info->$key === '' || $info->$key === null ) {
+				$info->$key = $val;
+				$needs_save = true;
+			}
+		}
+		$installed = isset( $info->educare_settings ) ? (string) $info->educare_settings : '';
+		if ( $installed === '' || ! ( EDUCARE_SETTINGS_VERSION <= $installed ) ) {
+			$info->educare_settings = EDUCARE_SETTINGS_VERSION;
+			$info->educare_results  = EDUCARE_RESULTS_VERSION;
+			$needs_save             = true;
+		}
+	}
+
+	if ( $needs_save ) {
+		$wpdb->update(
+			$table,
+			array( 'data' => wp_json_encode( $data ) ),
+			array( 'id' => (int) $row->id ),
+			array( '%s' ),
+			array( '%d' )
+		);
+	}
+}
+
+/**
  * ### Check educare database version
  * 
  * @since 1.2.0
@@ -17,6 +85,12 @@ require_once(EDUCARE_INC.'database/default-settings.php');
  */
 
 function educare_database_check($db) {
+	static $meta_repaired = false;
+	if ( ! $meta_repaired ) {
+		educare_fix_settings_educare_info_meta();
+		$meta_repaired = true;
+	}
+
 	global $wpdb;
 	$table = $wpdb->prefix.$db;
 
@@ -33,10 +107,10 @@ function educare_database_check($db) {
 
 			if ($db == 'educare_settings') {
 				$current_db = EDUCARE_SETTINGS_VERSION;
-				$istaled_db = $info->$db;
+				$istaled_db = isset( $info->educare_settings ) ? (string) $info->educare_settings : '';
 
 				// if database db_version exists. check if our current (educare) database version 1.0+ or not. if is less then 1.0 then return TRUE. and create/insert our latest database
-				if (!($current_db <= $istaled_db)) {
+				if ( $istaled_db === '' || ! ( $current_db <= $istaled_db ) ) {
 					return true;
 				}
 				
@@ -205,6 +279,20 @@ function educare_database_table($db = null) {
 		PRIMARY KEY (id)
   ) $charset_collate;";
 
+	// Create table for Master/Mistress class assignments
+  $master_mistress_assignments = $wpdb->prefix."educare_master_mistress_assignments";
+
+  $educare_master_mistress_assignments = "CREATE TABLE $master_mistress_assignments (
+		`id` mediumint(11) NOT NULL AUTO_INCREMENT,
+		`user_id` bigint(20) NOT NULL,
+		`user_login` varchar(60) NOT NULL,
+		`class_name` varchar(80) NOT NULL,
+		`assigned_date` datetime DEFAULT CURRENT_TIMESTAMP,
+		`status` varchar(20) DEFAULT 'active',
+		PRIMARY KEY (id),
+		UNIQUE KEY unique_user_class (user_id, class_name)
+  ) $charset_collate;";
+
 	require_once( ABSPATH . 'wp-admin/includes/upgrade.php' );
 
 	if ($db == 'educare_settings') {
@@ -221,6 +309,8 @@ function educare_database_table($db = null) {
 		dbDelta($table5);
 	} elseif ($db == 'educare_payment') {
 		dbDelta($educare_payment);
+	} elseif ($db == 'educare_master_mistress_assignments') {
+		dbDelta($educare_master_mistress_assignments);
 	} else {
 		if (educare_database_check('educare_settings')) {
 			dbDelta($table1);
@@ -230,6 +320,7 @@ function educare_database_table($db = null) {
 			dbDelta($educare_attendance);
 			dbDelta($table5);
 			dbDelta($educare_payment);
+			dbDelta($educare_master_mistress_assignments);
 		}
 	}
 
@@ -263,7 +354,8 @@ function educare_uninstall_action() {
 			'educare_marks',
 			'educare_teachers',
 			'educare_payment',
-			'educare_attendance'
+			'educare_attendance',
+			'educare_master_mistress_assignments'
 		);
 
 		// Drop/remove table from database

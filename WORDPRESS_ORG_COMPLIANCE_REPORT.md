@@ -1,5 +1,7 @@
 # WordPress.org Repository Compliance Report
 
+Historical note: this report belongs to the June 2025 WordPress.org preparation. The plugins are now maintained as a proprietary school suite, and deployment is handled outside GitHub through the cPanel MCP setup.
+
 ## Executive Summary
 
 Both `educare-custom-template` and `educare-results-emailer` plugins have several compliance issues that must be addressed before submission to the WordPress.org repository. This report outlines all identified issues and provides specific fixes to ensure compliance with WordPress.org guidelines.

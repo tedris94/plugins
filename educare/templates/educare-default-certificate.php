@@ -112,11 +112,21 @@ function educare_default_certificate($print = null, $template_details = false, $
 						
 						<div class="cert-content">
 							<h1 class="cert-header">
-								<img src="<?php echo esc_url(educare_get_attachment($banner->logo1, 'logo1'))?>">
+								<?php
+								$educare_cert_logo1 = educare_get_attachment( $banner->logo1, 'logo1' );
+								if ( $educare_cert_logo1 ) {
+									echo '<img src="' . esc_url( $educare_cert_logo1 ) . '" alt="">';
+								}
+								?>
 
 								<?php echo strtr($fields['header']['value'], array_map('esc_html', $embed_vars));?>
 								
-								<img src="<?php echo esc_url(educare_get_attachment($banner->logo2, 'logo2'))?>">
+								<?php
+								$educare_cert_logo2 = educare_get_attachment( $banner->logo2, 'logo2' );
+								if ( $educare_cert_logo2 ) {
+									echo '<img src="' . esc_url( $educare_cert_logo2 ) . '" alt="">';
+								}
+								?>
 							</h1>
 
 							<h3 class="exam-name"><?php echo strtr($fields['sub_header']['value'], array_map('esc_html', $embed_vars));?></h3>
@@ -198,7 +208,12 @@ function educare_default_certificate($print = null, $template_details = false, $
 		</div>
 
 		<div class="no_print text-center">
+			<?php 
+			// Hide print button for educare_principal role
+			if (!educare_is_principal()) {
+			?>
 			<button onClick="<?php echo esc_js('window.print()');?>" class="print_button"><i class="fa fa-print"></i> Print</button>
+			<?php } ?>
 			<button id="educare-undo" class="undo-button" onClick="window.location.href = window.location.href;"><i class="fa fa-undo"></i> Undo</button>
 		</div>
 		<?php

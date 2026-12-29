@@ -1,0 +1,34 @@
+{
+    "name": "hyperiontechhub/educare-results-emailer-mpdf-addon",
+    "version": "1.0.9",
+    "description": "Enhanced PDF generation with mPDF for better Arabic and RTL support. Run `composer install` in this plugin folder (or install mpdf/mpdf at WordPress root).",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "authors": [
+        {
+            "name": "Hyperion Tech Hub",
+            "email": "info@hyperiontechhub.com",
+            "homepage": "https://hyperiontechhub.com"
+        }
+    ],
+    "require": {
+        "php": ">=7.4",
+        "mpdf/mpdf": "8.2.6",
+        "setasign/fpdi": "2.6.6"
+    },
+    "require-dev": {
+        "php": ">=7.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "EducareResultsEmailerMPDF\\": "src/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true,
+        "process-timeout": 7200
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

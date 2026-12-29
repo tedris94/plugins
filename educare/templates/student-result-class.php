@@ -29,8 +29,8 @@ class StudentResult {
 		global $wpdb;
 		$requred_fields = array();
 
-		if ($all) {
-			if (is_array($all)) {
+        if ($all) {
+            if (is_array($all)) {
 				if (educare_is_associative_array($all)) {
 					foreach ($all as $fields_key => $value) {
 						if (property_exists($this->data, $fields_key)) {
@@ -49,30 +49,71 @@ class StudentResult {
 					}
 				}
 				
-			} else {
+            } else {
 				// All Students data
 				// Assuming the class, exam, and year values are already defined
 				$requred_fields['Class'] = sanitize_text_field( $this->data->Class );
 				$requred_fields['Exam'] = sanitize_text_field( $this->data->Exam );
 				$requred_fields['Year'] = sanitize_text_field( $this->data->Year );
 			}
-			
-		} else {
-			// Current students (previous exam) data
-			$requred = educare_check_status('display');
-			// Getting all requered field key and title
-			$requred_fields = educare_requred_data($requred, true);
-			$requred_fields = educare_get_requred_fields('results', $requred_fields);
-			unset($requred_fields['Exam']);
-		}
+            // Build SQL from required fields for the class-wide queries
+            $filters = array();
+            foreach ($requred_fields as $key => $value) {
+                $filters[$key] = sanitize_text_field($value);
+            }
+            
+            // Filter by status: only show published results for students (not scheduled)
+            // When $all is an array, it's typically used in student profile dashboard
+            // Admins can see all results, but students should only see published ones
+            if (is_array($all) && current_user_can('educare_students') && !current_user_can('manage_options') && !current_user_can('educare_admin')) {
+                $filters['Status'] = 'publish';
+            }
+            
+            $sql = educare_get_sql_new('results', $filters);
+        } else {
+            // Current student's results across exams/years, strictly linked by Student_ID
+            $filters = array();
 
-		$sql = array();
-		foreach ($requred_fields as $key => $value) {
-			// $sql[$key] = sanitize_text_field( $this->data->$key );
-			$sql[$key] = sanitize_text_field( $value );
-		}
+            // Prefer Student_ID linkage if present; fall back to internal id
+            $studentId = null;
+            if (property_exists($this->data, 'Student_ID') && !empty($this->data->Student_ID)) {
+                $studentId = intval($this->data->Student_ID);
+            } elseif (property_exists($this->data, 'id') && !empty($this->data->id)) {
+                $studentId = intval($this->data->id);
+            }
 
-		$sql = educare_get_sql_new('results', $sql);
+            if ($studentId) {
+                // Prefer strict Student_ID link when present
+                $filters['Student_ID'] = $studentId;
+            } else {
+                // Fallback: enforce Class AND Regi_No AND user_id (as per requirement)
+                if (property_exists($this->data, 'Class') && !empty($this->data->Class)) {
+                    $filters['Class'] = sanitize_text_field($this->data->Class);
+                }
+                if (property_exists($this->data, 'Regi_No') && $this->data->Regi_No !== '') {
+                    $filters['Regi_No'] = sanitize_text_field($this->data->Regi_No);
+                }
+                if (property_exists($this->data, 'user_id') && !empty($this->data->user_id)) {
+                    $filters['user_id'] = intval($this->data->user_id);
+                }
+            }
+
+            // Additionally scope to School if available (multi-school safety)
+            if (property_exists($this->data, 'School') && $this->data->School !== '') {
+                $filters['School'] = sanitize_text_field($this->data->School);
+            }
+
+            // Filter by status: only show published results for students (not scheduled)
+            // Admins can see all results, but students should only see published ones
+            if (current_user_can('educare_students') && !current_user_can('manage_options') && !current_user_can('educare_admin')) {
+                $filters['Status'] = 'publish';
+            }
+
+            // Generate SQL with strict identity filters; do not include Exam/Year to show all of the student's own results only
+            $sql = educare_get_sql_new('results', $filters);
+        }
+
+        // Execute prepared SQL
 		$allStudents = $wpdb->get_results($sql);
 		
 		return $allStudents;

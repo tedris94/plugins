@@ -536,17 +536,54 @@ function educare_get_extra_field($roles) {
 				$name = str_replace(' ', '_', $display);
 				$type = sanitize_text_field( $details->type );
 
-				if (isset($_POST['Details'][$name])) {
+				// These are rendered in a dedicated compact block in results Add/Edit form.
+				if ($roles === 'results' && in_array($name, array('Date_of_Birth', 'Days_School_Opened', 'Days_Present', 'Resumption_Date'), true)) {
+					continue;
+				}
+
+				// Check for existing values in Others, Details, and default arrays
+				// to preserve all data when editing. Check in priority order:
+				// 1. Others (bulk operations save here)
+				// 2. Details (JSON field for student details)
+				// 3. default (direct database columns like Date_of_Birth)
+				$value = '';
+				if (isset($_POST['Others'][$name])) {
+					$value = sanitize_text_field( $_POST['Others'][$name] );
+				} elseif (isset($_POST['Details'][$name])) {
 					$value = sanitize_text_field( $_POST['Details'][$name] );
-				} else {
-					$value = '';
+				} elseif (isset($_POST['default'][$name])) {
+					$value = sanitize_text_field( $_POST['default'][$name] );
+				}
+				
+				// Backward compatibility: Check for old field name variations
+				// "School Fees for Next Term" may have been stored as "School_Fees_Next_Term"
+				if ($value === '' && $name === 'School_Fees_for_Next_Term') {
+					if (isset($_POST['Others']['School_Fees_Next_Term'])) {
+						$value = sanitize_text_field( $_POST['Others']['School_Fees_Next_Term'] );
+					}
+				}
+				
+				// Convert date format for HTML5 date inputs
+				// HTML5 date inputs require YYYY-MM-DD format
+				// But data may be stored in DD/MM/YYYY or other formats
+				if ($type === 'date' && !empty($value)) {
+					// Try to parse various date formats and convert to YYYY-MM-DD
+					$date_formats = array('d/m/Y', 'd-m-Y', 'Y-m-d', 'Y/m/d', 'm/d/Y', 'm-d-Y');
+					foreach ($date_formats as $format) {
+						$date_obj = DateTime::createFromFormat($format, $value);
+						if ($date_obj && $date_obj->format($format) === $value) {
+							// Successfully parsed, convert to HTML5 format
+							$value = $date_obj->format('Y-m-d');
+							break;
+						}
+					}
 				}
 
 				echo '
 				<div class="wrap-input">
 					<span class="input-for">'.esc_html__($display, 'educare').':</span>
 					<label for="'.esc_attr($display).'" class="labels" id="'.esc_attr($display).'"></label>
-					<input type="'.esc_attr($type).'" name="Details['.esc_attr($name).']" class="fields" value="'.esc_attr($value).'" placeholder="'.sprintf(__('Enter %s', 'educare'), esc_attr__($display, 'educare')).'">
+					<input type="'.esc_attr($type).'" name="Others['.esc_attr($name).']" class="fields" value="'.esc_attr($value).'" placeholder="'.sprintf(__('Enter %s', 'educare'), esc_attr__($display, 'educare')).'">
 					<span class="focus-input"></span>
 				</div>';
 			}
@@ -663,7 +700,78 @@ function educare_grade_sheet_th($terms, $front = false, $text_domain = null) {
  */
 function educare_get_marks_input($terms, $subArray, $unique, $subject) {
 
-	foreach ($terms as $term => $termInfo) {
+    // Helper to get the posted subject bucket, matching keys like "B5: Mathematics" to "Mathematics"
+    $get_subject_bucket = function($subArray, $unique, $subject) {
+        if (isset($_POST[$subArray][$unique][$subject]) && is_array($_POST[$subArray][$unique][$subject])) {
+            return $_POST[$subArray][$unique][$subject];
+        }
+        if (isset($_POST[$subArray][$unique]) && is_array($_POST[$subArray][$unique])) {
+            foreach ($_POST[$subArray][$unique] as $key => $bucket) {
+                if (function_exists('educare_subject_keys_match') && educare_subject_keys_match($key, $subject)) {
+                    if (is_array($bucket)) {
+                        return $bucket;
+                    }
+                }
+            }
+        }
+        return array();
+    };
+
+    $subjectBucket = $get_subject_bucket($subArray, $unique, $subject);
+    
+    // COMPLETE ACCESS CONTROL: Check if user can edit this class
+    $can_edit_class = false;
+    if (
+        current_user_can('manage_options') ||
+        current_user_can('educare_admin') ||
+        current_user_can('educare_class_admin') ||
+        current_user_can('edit_educare_students') ||
+        current_user_can('edit_educare_results')
+    ) {
+        // Admin-level and explicit editors can edit all classes here.
+        $can_edit_class = true;
+    } else {
+        // Check if user is assigned to this class (same rules as mark-sheet / class filter UI).
+        $current_user = wp_get_current_user();
+        $current_class = '';
+
+        if (isset($_POST['Class']) && $_POST['Class'] !== '') {
+            $current_class = sanitize_text_field(wp_unslash($_POST['Class']));
+        } elseif (isset($_POST['default']['Class']) && $_POST['default']['Class'] !== '') {
+            $current_class = sanitize_text_field(wp_unslash($_POST['default']['Class']));
+        } elseif (isset($_GET['Class']) && $_GET['Class'] !== '') {
+            // Admin mark sheet / filters use method="get"; Class is not in $_POST while viewing the grid.
+            $current_class = sanitize_text_field(wp_unslash($_GET['Class']));
+        }
+
+        if ($current_class !== '' && function_exists('educare_get_user_accessible_classes')) {
+            $accessible = educare_get_user_accessible_classes($current_user->ID);
+            $norm = static function ($s) {
+                return strtolower(trim((string) $s));
+            };
+            $want = $norm($current_class);
+            foreach ((array) $accessible as $ac) {
+                if ($norm($ac) === $want) {
+                    $can_edit_class = true;
+                    break;
+                }
+            }
+        }
+    }
+    
+    // If user cannot edit this class, show disabled fields with notice
+    if (!$can_edit_class && !current_user_can('manage_options')) {
+        echo '<td colspan="' . (count($terms) + 1) . '" style="text-align: center; background-color: #f9f9f9; color: #666;">';
+        echo '<div style="padding: 20px;">';
+        echo '<strong>⚠️ Access Restricted</strong><br>';
+        echo 'You can only edit data for classes you are assigned to.<br>';
+        echo '<small>Contact an administrator to assign you to the appropriate class.</small>';
+        echo '</div>';
+        echo '</td>';
+        return;
+    }
+
+    foreach ($terms as $term => $termInfo) {
 		// hide field based on fields settings
 		if (key_exists('hide', $termInfo)) {
 			if ($termInfo['hide'] == 'on') {
@@ -673,29 +781,33 @@ function educare_get_marks_input($terms, $subArray, $unique, $subject) {
 
 		echo '<td>';
 
-		if (isset($_POST[$subArray][$unique][$subject][$term])) {
-			$value = sanitize_text_field( $_POST[$subArray][$unique][$subject][$term] );
-		} else {
-			$value = '';
-		}
+        if (isset($subjectBucket[$term])) {
+            $value = sanitize_text_field( $subjectBucket[$term] );
+        } else {
+            $value = '';
+        }
 		
 		// Show auto status
 		if ($termInfo['auto'] == 'on') {
 			$auto = 'Auto';
 
-			if ($term == 'gpa' or $term == 'grade') {
-				if ($termInfo['auto'] == 'on') {
-					if (isset($_POST[$subArray][$unique][$subject]['marks']) && !empty($_POST[$subArray][$unique][$subject]['marks'])) {
-						if ($term == 'gpa') {
-							$auto = educare_letter_grade($_POST[$subArray][$unique][$subject]['marks'], true);
-						} else {
-							$auto = educare_letter_grade($_POST[$subArray][$unique][$subject]['marks']);
-						}
-					} else {
-						$auto = $auto;
-					}
-				}
-			}
+            if ($term == 'gpa' or $term == 'grade') {
+                if ($termInfo['auto'] == 'on') {
+                    $marks_value = '';
+                    if (isset($subjectBucket['marks']) && !empty($subjectBucket['marks'])) {
+                        $marks_value = $subjectBucket['marks'];
+                    }
+                    if ($marks_value !== '') {
+                        if ($term == 'gpa') {
+                            $auto = educare_letter_grade($marks_value, true);
+                        } else {
+                            $auto = educare_letter_grade($marks_value);
+                        }
+                    } else {
+                        $auto = $auto;
+                    }
+                }
+            }
 
 			echo '<div class="auto-fields">'.wp_kses_post($auto).'</div>';
 			echo '<input type="hidden" name="' . esc_attr($subArray) . '[' . esc_attr($unique) . '][' . esc_attr($subject) . '][' . $term . ']" value="' . $value . '">';
@@ -708,8 +820,31 @@ function educare_get_marks_input($terms, $subArray, $unique, $subject) {
 				}
 				echo '</select>';
 			} else {
-				// Input field
-				echo '<input type="' . esc_attr($termInfo['type']) . '" name="' . esc_attr($subArray) . '[' . esc_attr($unique) . '][' . esc_attr($subject) . '][' . $term . ']" value="' . $value . '">';
+				$lock_prev = function_exists( 'educare_previous_term_fields_locked' )
+					&& educare_previous_term_fields_locked()
+					&& function_exists( 'educare_is_previous_term_column_key' )
+					&& educare_is_previous_term_column_key( $term );
+				$readonly_attr = $lock_prev ? ' readonly' : '';
+				$title_attr    = $lock_prev
+					? ' title="' . esc_attr__( 'Locked: loaded from previous term results. Disable “Lock Previous-Term Fields” in Educare Settings to edit.', 'educare' ) . '"'
+					: '';
+				$style_attr    = $lock_prev ? ' style="background:#f3f3f3;cursor:not-allowed;"' : '';
+				// Input field — use readonly (not disabled) so values still serialize on save.
+				// Number fields accept ABS for absent papers (text + inputmode).
+				$input_meta = function_exists( 'educare_mark_input_type_attrs' )
+					? educare_mark_input_type_attrs( $termInfo['type'] )
+					: array( 'type' => $termInfo['type'], 'attrs' => ( $termInfo['type'] == 'number' ? ' step="any"' : '' ) );
+				$display_value = function_exists( 'educare_normalize_mark_value' )
+					? educare_normalize_mark_value( $value )
+					: $value;
+				if ( $display_value === '' && $value !== '' && $value !== null ) {
+					$display_value = $value;
+				}
+				$step_attr = ( $termInfo['type'] == 'number' && $input_meta['type'] === 'number' ) ? ' step="any"' : '';
+				$max_attr  = ( ! $lock_prev && function_exists( 'educare_mark_field_max_attrs' ) )
+					? educare_mark_field_max_attrs( $termInfo )
+					: '';
+				echo '<input type="' . esc_attr( $input_meta['type'] ) . '" name="' . esc_attr($subArray) . '[' . esc_attr($unique) . '][' . esc_attr($subject) . '][' . $term . ']" value="' . esc_attr( $display_value ) . '"' . $step_attr . $input_meta['attrs'] . $max_attr . $readonly_attr . $title_attr . $style_attr . '>';
 			}
 		}
 
@@ -717,11 +852,11 @@ function educare_get_marks_input($terms, $subArray, $unique, $subject) {
 
 	}
 
-	if (isset($_POST[$subArray][$unique][$subject]['optional'])) {
-		$value = sanitize_text_field( $_POST[$subArray][$unique][$subject]['optional'] );
-	} else {
-		$value = '';
-	}
+    if (isset($subjectBucket['optional'])) {
+        $value = sanitize_text_field( $subjectBucket['optional'] );
+    } else {
+        $value = '';
+    }
 
 	echo '<td>
 	<input type="hidden" name="' . esc_attr($subArray) . '[' . esc_attr($unique) . '][' . esc_attr($subject) . '][optional]">
@@ -772,6 +907,20 @@ function educare_get_marks_fields($roles, $subjects, $unique = 0, $subArray = 'S
 					<th class="optional_sub">
 						<div class="action_menu"><i class="dashicons action_button dashicons-info"></i> <menu class="action_link msg"><b>Optional Subject</b><hr>If this student or your results system has an optional subject, then mark this. otherwise ignore it.</menu></div>
 					</th>
+					<?php
+					// Show publish column only if user has permission to publish and we're in marks page context
+					if ($roles == 'results' && isset($_POST['Class']) && isset($_POST['Exam']) && isset($_POST['Year'])) {
+						$has_publish_permission = current_user_can('manage_options') || 
+							current_user_can('educare_admin') || 
+							current_user_can('educare_class_admin') || 
+							(current_user_can('educare_teachers') && educare_check_status('publish_results_by_teachers') == 'checked') ||
+							current_user_can('educare_examadmin');
+						
+						if ($has_publish_permission) {
+							echo '<th>' . __('Publish', 'educare') . '</th>';
+						}
+					}
+					?>
 				</tr>
 			</thead>
 			
@@ -796,6 +945,67 @@ function educare_get_marks_fields($roles, $subjects, $unique = 0, $subArray = 'S
 						// echo '<td>' . esc_html($subject) . '</td>';
 
 						educare_get_marks_input($terms, $subArray, $unique, $subject);
+						
+						// Add publish button column if we're in marks page context and user has permission
+						if ($roles == 'results' && isset($_POST['Class']) && isset($_POST['Exam']) && isset($_POST['Year'])) {
+							$has_publish_permission = current_user_can('manage_options') || 
+								current_user_can('educare_admin') || 
+								current_user_can('educare_class_admin') || 
+								(current_user_can('educare_teachers') && educare_check_status('publish_results_by_teachers') == 'checked') ||
+								current_user_can('educare_examadmin');
+							
+							if ($has_publish_permission) {
+								// Get required variables
+								$class_val = isset($_POST['Class']) ? sanitize_text_field($_POST['Class']) : '';
+								$exam_val = isset($_POST['Exam']) ? sanitize_text_field($_POST['Exam']) : '';
+								$year_val = isset($_POST['Year']) ? sanitize_text_field($_POST['Year']) : '';
+								$group_val = isset($_POST['Group']) ? sanitize_text_field($_POST['Group']) : '';
+								$student_id = $unique;
+								
+								// Get student data for roll_no and regi_no
+								global $wpdb;
+								$educare_students = $wpdb->prefix."educare_students";
+								$student = $wpdb->get_row($wpdb->prepare("SELECT Roll_No, Regi_No FROM $educare_students WHERE id=%d", $student_id));
+								
+								if ($student) {
+									$roll_no = $student->Roll_No;
+									$regi_no = $student->Regi_No;
+									
+									// Check if this subject is already published
+									$educare_results = $wpdb->prefix."educare_results";
+									$is_published = false;
+									
+									if ($class_val && $exam_val && $year_val) {
+										$published_query = $wpdb->prepare(
+											"SELECT Subject, Status FROM $educare_results WHERE Roll_No=%s AND Regi_No=%s AND Class=%s AND Exam=%s AND Year=%s AND Status='publish'",
+											$roll_no, $regi_no, $class_val, $exam_val, $year_val
+										);
+										$published_result = $wpdb->get_row($published_query);
+										
+										if ($published_result) {
+											$pub_subjects = json_decode($published_result->Subject, true);
+											if (is_array($pub_subjects)) {
+												// Normalize subject key for comparison
+												$normalizedSubject = function_exists('educare_normalize_subject_key_for_student') 
+													? educare_normalize_subject_key_for_student($student_id, $subject)
+													: $subject;
+												$is_published = isset($pub_subjects[$normalizedSubject]) || isset($pub_subjects[$subject]);
+											}
+										}
+									}
+									
+									$publish_status = $is_published ? 'published' : 'pending';
+									$publish_text = $is_published ? __('Published', 'educare') : __('Publish', 'educare');
+									$publish_class = $is_published ? 'educare_button published' : 'educare_button publish-single';
+									
+									echo '<td class="publish-student-cell">';
+									echo '<button type="button" class="' . esc_attr($publish_class) . '" data-student-id="' . esc_attr($student_id) . '" data-roll-no="' . esc_attr($roll_no) . '" data-regi-no="' . esc_attr($regi_no) . '" data-class="' . esc_attr($class_val) . '" data-exam="' . esc_attr($exam_val) . '" data-year="' . esc_attr($year_val) . '" data-subject="' . esc_attr($subject) . '" data-group="' . esc_attr($group_val) . '" data-status="' . esc_attr($publish_status) . '">';
+									echo esc_html($publish_text);
+									echo '</button>';
+									echo '</td>';
+								}
+							}
+						}
 						
 						/*
 						foreach ($terms as $term => $termInfo) { 
@@ -1051,6 +1261,52 @@ function educare_get_subject_field($roles = 'results', $class_name = null) {
 		);
 	}
 	
+	// Prefill 1st/2nd term 100% columns from educare_results (same Year/session) when empty
+	if ( $roles === 'results' && isset( $_POST['default'] ) && is_array( $_POST['default'] ) && function_exists( 'educare_enrich_marks_post_with_prior_term_scores' ) ) {
+		$d     = $_POST['default'];
+		$class = isset( $d['Class'] ) ? sanitize_text_field( (string) $d['Class'] ) : '';
+		$year  = isset( $d['Year'] ) ? sanitize_text_field( (string) $d['Year'] ) : '';
+		$exam  = isset( $d['Exam'] ) ? sanitize_text_field( (string) $d['Exam'] ) : '';
+		$group = isset( $d['Group'] ) ? sanitize_text_field( (string) $d['Group'] ) : '';
+		$roll  = isset( $d['Roll_No'] ) ? sanitize_text_field( (string) $d['Roll_No'] ) : '';
+		$regi  = isset( $d['Regi_No'] ) ? sanitize_text_field( (string) $d['Regi_No'] ) : '';
+		$name  = isset( $d['Name'] ) ? sanitize_text_field( (string) $d['Name'] ) : '';
+		if ( ( $roll === '' || $regi === '' ) && ! empty( $d['id'] ) ) {
+			global $wpdb;
+			$rid = absint( $d['id'] );
+			if ( $rid > 0 ) {
+				$res_tbl = $wpdb->prefix . 'educare_results';
+				$row     = $wpdb->get_row( $wpdb->prepare( "SELECT Roll_No, Regi_No, Name FROM {$res_tbl} WHERE id = %d", $rid ) );
+				if ( $row ) {
+					if ( $roll === '' && isset( $row->Roll_No ) ) {
+						$roll = sanitize_text_field( (string) $row->Roll_No );
+					}
+					if ( $regi === '' && isset( $row->Regi_No ) ) {
+						$regi = sanitize_text_field( (string) $row->Regi_No );
+					}
+					if ( $name === '' && isset( $row->Name ) ) {
+						$name = sanitize_text_field( (string) $row->Name );
+					}
+				}
+			}
+		}
+		if ( $roll === '' && $regi !== '' && $class !== '' && function_exists( 'educare_results_resolve_roll_no_for_results_lookup' ) ) {
+			$roll = educare_results_resolve_roll_no_for_results_lookup( $roll, $regi, $class );
+		}
+		// Regi_No (or Name fallback) is enough to find prior rows.
+		if ( $year !== '' && $exam !== '' && ( $regi !== '' || $name !== '' ) && ! empty( $subjects ) && is_array( $subjects ) ) {
+			if ( ! isset( $_POST['Subject'][0] ) || ! is_array( $_POST['Subject'][0] ) ) {
+				$_POST['Subject'][0] = array();
+			}
+			foreach ( $subjects as $sub_name ) {
+				if ( is_string( $sub_name ) && ! isset( $_POST['Subject'][0][ $sub_name ] ) ) {
+					$_POST['Subject'][0][ $sub_name ] = array();
+				}
+			}
+			educare_enrich_marks_post_with_prior_term_scores( 'Subject', 0, $class, $year, $exam, $group, $roll, $regi, null, $name );
+		}
+	}
+
 	// Show Mark sheet fields
 	educare_get_marks_fields($roles, $subjects);
 
@@ -1180,6 +1436,21 @@ function educare_required_fields($roles, $only_value = false) {
  * @param string $roles The user's role (e.g., 'results', 'students', 'teachers').
  * @return string The dynamically generated SQL query string.
  */
+
+
+
+
+/**
+ * Generates dynamic SQL query based on provided filters and options.
+ *
+ * This function generates a dynamic SQL query based on the provided filters and options, such as required fields,
+ * sorting criteria, and pagination. It constructs the SQL query using the WordPress $wpdb global object and prepares
+ * the query with sanitized values. The resulting SQL query string is returned.
+ *
+ * @param array $requred_fields An array of required fields and filtering options.
+ * @param string $roles The user's role (e.g., 'results', 'students', 'teachers').
+ * @return string The dynamically generated SQL query string.
+ */
 function educare_dynamic_sql($requred_fields, $roles = 'results') {
 	global $wpdb;
 	// Define table name to access data
@@ -1220,12 +1491,21 @@ function educare_dynamic_sql($requred_fields, $roles = 'results') {
 			continue;
 		}
 
-		if ($key == 'order_by' or $key == 'order') {
-			$orderby = sanitize_text_field($requred_fields['order_by']);
-			$order = sanitize_text_field($requred_fields['order']);
-			$orderby = "ORDER BY $orderby $order";
-			continue;
+	if ($key == 'order_by' or $key == 'order') {
+		$order_by_value = isset($requred_fields['order_by']) ? sanitize_text_field($requred_fields['order_by']) : '';
+		$order_value = isset($requred_fields['order']) ? strtoupper(sanitize_text_field($requred_fields['order'])) : '';
+
+		if ($order_value !== 'ASC' && $order_value !== 'DESC') {
+			$order_value = 'ASC';
 		}
+
+		if ($order_by_value !== '') {
+			if (empty($table_field) || in_array($order_by_value, $table_field, true)) {
+				$orderby = "ORDER BY `$order_by_value` $order_value";
+			}
+		}
+		continue;
+	}
 
 		// if ($key == 'order') {
 		// 		$order = sanitize_text_field($value);
@@ -1243,6 +1523,12 @@ function educare_dynamic_sql($requred_fields, $roles = 'results') {
 		// 	$offset = (int) $value;
 		// 	continue;
 		// }
+
+		// Only add field to query if it exists in the table structure
+		// This prevents errors when filtering students table with Exam column (which doesn't exist in students table)
+		if (!empty($table_field) && !in_array($key, $table_field)) {
+			continue; // Skip fields that don't exist in the table
+		}
 
 		$sql .= "AND `$key`=%s ";
 		$prepared_values[] = sanitize_text_field($value);
@@ -1311,6 +1597,236 @@ function educare_get_sql_new($roles, $requred_fields, $crud = false) {
 	return $sql;
 }
 
+/**
+ * Fill missing result details from prior term results, then students table.
+ *
+ * Priority:
+ * 1) Same student, same class/year, other exam in results table with non-empty Details.
+ * 2) Same student in students table (Details JSON) with key mapping.
+ *
+ * @param array $data Current row data being saved.
+ * @return array Enriched details array.
+ */
+function educare_results_get_enriched_details_for_insert($data) {
+	global $wpdb;
+
+	$current_details = array();
+	if (isset($_POST['Details']) && is_array($_POST['Details'])) {
+		$current_details = $_POST['Details'];
+	}
+
+	$required_keys = array(
+		'Date_of_Birth',
+		"Father's_Name",
+		"Mother's_Name",
+		"Father's_Phone_No",
+		"Mother's_Phone_No",
+		'Parent_Email',
+	);
+
+	$is_missing = function ($arr, $key) {
+		return !isset($arr[$key]) || trim((string) $arr[$key]) === '';
+	};
+
+	$has_missing = false;
+	foreach ($required_keys as $k) {
+		if ($is_missing($current_details, $k)) {
+			$has_missing = true;
+			break;
+		}
+	}
+
+	if (!$has_missing) {
+		return $current_details;
+	}
+
+	$class = isset($data['Class']) ? sanitize_text_field((string) $data['Class']) : '';
+	$year = isset($data['Year']) ? sanitize_text_field((string) $data['Year']) : '';
+	$exam = isset($data['Exam']) ? sanitize_text_field((string) $data['Exam']) : '';
+	$regi_no = isset($data['Regi_No']) ? sanitize_text_field((string) $data['Regi_No']) : '';
+	$student_id = isset($data['Student_ID']) ? absint($data['Student_ID']) : 0;
+	$user_id = isset($data['user_id']) ? absint($data['user_id']) : 0;
+
+	// 1) Try prior term details from results table (same year/class/student, different exam).
+	if ($regi_no !== '' && $class !== '' && $year !== '' && $exam !== '') {
+		$results_table = $wpdb->prefix . EDUCARE_PREFIX . 'results';
+		$prior = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT Details
+				FROM {$results_table}
+				WHERE Regi_No = %s
+				  AND Class = %s
+				  AND Year = %s
+				  AND Exam <> %s
+				  AND Details <> ''
+				ORDER BY id DESC
+				LIMIT 1",
+				$regi_no,
+				$class,
+				$year,
+				$exam
+			)
+		);
+
+		if (!empty($prior)) {
+			$prior_details = json_decode($prior, true);
+			if (is_array($prior_details)) {
+				foreach ($required_keys as $k) {
+					if ($is_missing($current_details, $k) && isset($prior_details[$k]) && trim((string) $prior_details[$k]) !== '') {
+						$current_details[$k] = sanitize_text_field((string) $prior_details[$k]);
+					}
+				}
+			}
+		}
+	}
+
+	// 2) If still missing, fall back to students.Details with key mapping.
+	$still_missing = false;
+	foreach ($required_keys as $k) {
+		if ($is_missing($current_details, $k)) {
+			$still_missing = true;
+			break;
+		}
+	}
+
+	if ($still_missing) {
+		$students_table = $wpdb->prefix . EDUCARE_PREFIX . 'students';
+		$student_row = null;
+
+		if ($student_id > 0) {
+			$student_row = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT Details FROM {$students_table} WHERE id = %d LIMIT 1",
+					$student_id
+				)
+			);
+		}
+
+		if (!$student_row && $regi_no !== '' && $class !== '') {
+			$student_row = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT Details FROM {$students_table} WHERE Regi_No = %s AND Class = %s ORDER BY id DESC LIMIT 1",
+					$regi_no,
+					$class
+				)
+			);
+		}
+
+		if (!$student_row && $user_id > 0 && $class !== '') {
+			$student_row = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT Details FROM {$students_table} WHERE user_id = %d AND Class = %s ORDER BY id DESC LIMIT 1",
+					$user_id,
+					$class
+				)
+			);
+		}
+
+		if ($student_row && !empty($student_row->Details)) {
+			$student_details = json_decode($student_row->Details, true);
+			if (is_array($student_details)) {
+				$map = array(
+					'Date_of_Birth' => 'Date_of_Birth',
+					"Father's_Name" => 'Fathers_Name',
+					"Mother's_Name" => 'Mothers_Name',
+					"Father's_Phone_No" => 'Mobile_No',
+					'Parent_Email' => 'Parent_Email',
+				);
+
+				foreach ($map as $result_key => $student_key) {
+					if ($is_missing($current_details, $result_key) && isset($student_details[$student_key]) && trim((string) $student_details[$student_key]) !== '') {
+						$current_details[$result_key] = sanitize_text_field((string) $student_details[$student_key]);
+					}
+				}
+
+				// If Mother phone exists in students details, use it.
+				if ($is_missing($current_details, "Mother's_Phone_No") && isset($student_details['Mothers_Phone_No']) && trim((string) $student_details['Mothers_Phone_No']) !== '') {
+					$current_details["Mother's_Phone_No"] = sanitize_text_field((string) $student_details['Mothers_Phone_No']);
+				}
+			}
+		}
+	}
+
+	return $current_details;
+}
+
+/**
+ * Rebuild student Details JSON during edit/update flow.
+ *
+ * This helps recover missing Details JSON by combining:
+ * 1) Existing stored Details (if any),
+ * 2) Explicit Details[...] fields posted from the form,
+ * 3) Known student profile keys posted under Others/default fields.
+ *
+ * @param array $data Current row payload being processed.
+ * @return array Rebuilt Details payload.
+ */
+function educare_students_rebuild_details_for_update($data) {
+	$details = array();
+
+	// Start from existing DB value so we do not lose old keys.
+	if (isset($data['Details']) && !empty($data['Details'])) {
+		$decoded = json_decode($data['Details'], true);
+		if (is_array($decoded)) {
+			$details = $decoded;
+		}
+	}
+
+	// Merge explicitly posted Details first (highest confidence).
+	if (isset($_POST['Details']) && is_array($_POST['Details'])) {
+		foreach ($_POST['Details'] as $k => $v) {
+			$key = sanitize_text_field((string) $k);
+			$val = sanitize_text_field((string) $v);
+			if ($key !== '' && $val !== '') {
+				$details[$key] = $val;
+			}
+		}
+	}
+
+	$get_post_value = function($bucket, $keys) {
+		if (!isset($_POST[$bucket]) || !is_array($_POST[$bucket])) {
+			return '';
+		}
+		foreach ($keys as $k) {
+			if (isset($_POST[$bucket][$k])) {
+				$v = sanitize_text_field((string) $_POST[$bucket][$k]);
+				if ($v !== '') {
+					return $v;
+				}
+			}
+		}
+		return '';
+	};
+
+	// Canonical Details keys with common aliases seen across imports/forms.
+	$key_map = array(
+		'Date_of_Birth'      => array('Date_of_Birth', 'DOB'),
+		"Father's_Name"      => array("Father's_Name", 'Fathers_Name', 'Father_Name'),
+		"Mother's_Name"      => array("Mother's_Name", 'Mothers_Name', 'Mother_Name'),
+		"Father's_Phone_No"  => array("Father's_Phone_No", 'Fathers_Phone_No', 'Father_Phone_No'),
+		"Mother's_Phone_No"  => array("Mother's_Phone_No", 'Mothers_Phone_No', 'Mother_Phone_No'),
+		'Parent_Email'       => array('Parent_Email', 'Guardian_Email', 'Email'),
+	);
+
+	foreach ($key_map as $canonical => $aliases) {
+		// Extra fields such as Parent Email are posted as Others[...].
+		// A newly typed value must replace the stored Details value.
+		$value = $get_post_value('Details', $aliases);
+		if ($value === '') {
+			$value = $get_post_value('Others', $aliases);
+		}
+		if ($value === '') {
+			$value = $get_post_value('default', $aliases);
+		}
+
+		if ($value !== '') {
+			$details[$canonical] = $value;
+		}
+	}
+
+	return $details;
+}
+
 
 
 /**
@@ -1349,10 +1865,16 @@ function educare_crud_data_new($import = false) {
 		// Define the ID to ignore
 		$requred_fields = array();
 		$id = $sql = '';
+		$user_id = 0;
 		
+		$educare_email_sync_before = null;
+
 		if (isset($_POST['id']) && !empty($_POST['id'])) {
 			global $wpdb;
 			$id = sanitize_text_field( $_POST['id'] );
+			if ( isset( $_POST['roles'] ) && 'students' === sanitize_text_field( wp_unslash( $_POST['roles'] ) ) && function_exists( 'educare_email_sync_snapshot' ) ) {
+				$educare_email_sync_before = educare_email_sync_snapshot( $id );
+			}
 
 			$requred_fields = array(
 				'id' => $id
@@ -1378,18 +1900,43 @@ function educare_crud_data_new($import = false) {
 				$user_profiles = educare_check_status('user_profiles');
 
 				if ($user_profiles == 'checked') {
-					$user_data = array (
-						'user_login',
-						'user_email',
-						'user_pass'
-					);
+					// Get login option to determine which fields are required
+					$login_option = isset($_POST['default']['login_option']) ? sanitize_text_field($_POST['default']['login_option']) : '';
 					
-					$user_data = educare_combine_fields($user_data, '', $_POST['default'], true);
-					$requred_fields = array_merge($requred_fields, $user_data);
+					// Backward compatibility: if login_option is not set but user_login exists, assume "new user"
+					if (empty($login_option) && isset($_POST['default']['user_login']) && !empty($_POST['default']['user_login'])) {
+						$login_option = 'new';
+					} elseif (empty($login_option)) {
+						$login_option = 'disallow';
+					}
+					
+					// Only require user fields based on login option
+					if ($login_option == 'new') {
+						// New user requires username, email, and password
+						$user_data = array (
+							'user_login',
+							'user_email',
+							'user_pass'
+						);
+						$user_data = educare_combine_fields($user_data, '', $_POST['default'], true);
+						$requred_fields = array_merge($requred_fields, $user_data);
+					} elseif ($login_option == 'existing') {
+						// Existing user only requires existing_username
+						// Check if existing_username is provided
+						$existing_username = isset($_POST['default']['existing_username']) ? sanitize_text_field($_POST['default']['existing_username']) : '';
+						if (empty($existing_username)) {
+							// Add to required fields - use a key that will be recognized by educare_is_empty
+							// We'll use 'existing_username' but need to make sure it gets the value from POST
+							$requred_fields['existing_username'] = $existing_username; // This will be empty, triggering validation
+						}
+					}
+					// For 'disallow', no user fields are required
 				}
 			}
 
-			if (isset($_POST['id']) or isset($_POST['search'])) {
+			// During editing, only process password if explicitly requested
+			$is_editing = isset($_POST['id']) || isset($_POST['search']);
+			if ($is_editing) {
 				unset($requred_fields['user_pass'], $requred_fields['user_pin']);
 			}
 
@@ -1436,6 +1983,7 @@ function educare_crud_data_new($import = false) {
 				if (isset($_POST['default']) && !empty($_POST['default'])) {
 					if ($roles != 'results') {
 						$old_username = $user_id = '';
+						$old_email = ''; // Initialize old_email variable
 						
 						if (isset($data)) {
 							$old_username = sanitize_text_field($data['user_login']);
@@ -1445,17 +1993,34 @@ function educare_crud_data_new($import = false) {
 					}
 					
 					// The 'details' POST variable exists and is not empty
+					// Fields that should not be stored in database (form-only fields)
+					$excluded_fields = array('login_option', 'existing_username');
+					
 					foreach ($_POST['default'] as $key => $value) {
 						// do something with details
 						$key = sanitize_text_field( $key );
+						
+						// Skip form-only fields that shouldn't be stored in database
+						if (in_array($key, $excluded_fields)) {
+							continue;
+						}
+						
 						// The wp_hash_password() function takes the plain-text password as input and returns the hashed password. 
 						if ($key == 'user_pass') {
+							// Skip password processing during editing unless explicitly provided
+							if ($is_editing && empty($value)) {
+								continue;
+							}
 							if (!$value) {
 								continue;
 							}
 							$value = wp_hash_password($value);
 
 						} elseif ($key == 'user_pin') {
+							// Skip pin processing during editing unless explicitly provided
+							if ($is_editing && empty($value)) {
+								continue;
+							}
 							if (!$value) {
 								continue;
 							}
@@ -1471,72 +2036,220 @@ function educare_crud_data_new($import = false) {
 					}
 					
 					if (isset($_POST['crud']) && $user_profiles == 'checked' && $roles != 'results') {
-						$new_username = sanitize_text_field($data['user_login']);
-						$new_email = sanitize_text_field($data['user_email']);
-
-						$username_exists = username_exists($new_username);
-						$email_exists = email_exists($new_email);
-
-						if ($username_exists && ($username_exists != username_exists($old_username)) && $email_exists && ($email_exists != email_exists($old_email))) {
-							// Both username and email exist
-							return educare_show_msg('<b>Username</b> and <b>Email</b> already exist.', false);
-						} elseif ($username_exists && ($username_exists != username_exists($old_username))) {
-							// Username exists
-							return educare_show_msg('<b>Username</b> already exists.', false);
-						} elseif ($email_exists && ($email_exists != email_exists($old_email))) {
-							// Email exists
-							return educare_show_msg('<b>Email</b> already exists.', false);
-						} elseif (!is_email($new_email)) {
-							// The email is not valid.
-							return educare_show_msg('<b>Invalid Email.</b> Pleace enter a valid email address.', false);
-						} else {
-							$roles = sanitize_text_field($roles);
-							$user_data = array(
-								'ID' => $user_id,
-								'user_login' => $new_username,
-								'user_email' => $new_email,
-								'user_nicename' => $new_username,
-								'display_name' => sanitize_text_field($data['Name']),
-								'role' => 'educare_'.$roles,
-								'meta_input' => array (
-									'roles' => $roles
-								)
-							);
-
-							if (isset($_POST['default']['user_pass']) && !empty($_POST['default']['user_pass'])) {
-								$user_data['user_pass'] = $_POST['default']['user_pass'];
-							} else {
-								if (!$data['user_pass']) {
-									// Empty password
-									return educare_show_msg('<b>Password should not be empty!</b> pleace enter password.', false);
+						// Get login option (disallow, existing, new)
+						// Default to 'new' for backward compatibility if login_option is not set but user_login is provided
+						$login_option = isset($_POST['default']['login_option']) ? sanitize_text_field($_POST['default']['login_option']) : '';
+						
+						// Backward compatibility: if login_option is not set but user_login exists, assume "new user"
+						if (empty($login_option) && isset($_POST['default']['user_login']) && !empty($_POST['default']['user_login'])) {
+							$login_option = 'new';
+						} elseif (empty($login_option)) {
+							$login_option = 'disallow';
+						}
+						
+						// Handle Disallow Login option
+						if ($login_option == 'disallow') {
+							// Disable login on the linked WP user when editing an existing linked profile.
+							$target_user_id = 0;
+							if (!empty($existing_user_id)) {
+								$target_user_id = (int) $existing_user_id;
+							} elseif (!empty($data['user_id'])) {
+								$target_user_id = (int) $data['user_id'];
+							}
+							if ($target_user_id <= 0) {
+								$target_user_login = '';
+								if (!empty($_POST['default']['existing_username'])) {
+									$target_user_login = sanitize_text_field($_POST['default']['existing_username']);
+								} elseif (!empty($_POST['default']['user_login'])) {
+									$target_user_login = sanitize_text_field($_POST['default']['user_login']);
+								} elseif (!empty($data['user_login'])) {
+									$target_user_login = sanitize_text_field($data['user_login']);
 								}
+
+								if (!empty($target_user_login)) {
+									$target_user = get_user_by('login', $target_user_login);
+									if ($target_user) {
+										$target_user_id = (int) $target_user->ID;
+									}
+								}
+							}
+							if ($target_user_id <= 0) {
+								$target_user_email = '';
+								if (!empty($_POST['default']['user_email'])) {
+									$target_user_email = sanitize_text_field($_POST['default']['user_email']);
+								} elseif (!empty($data['user_email'])) {
+									$target_user_email = sanitize_text_field($data['user_email']);
+								}
+
+								if (!empty($target_user_email) && is_email($target_user_email)) {
+									$target_user = get_user_by('email', $target_user_email);
+									if ($target_user) {
+										$target_user_id = (int) $target_user->ID;
+									}
+								}
+							}
+							if ($target_user_id > 0) {
+								update_user_meta($target_user_id, 'educare_login_disabled', '1');
+							}
+
+							// Keep linked user identity when available so this status persists on future edits.
+							if ($target_user_id > 0) {
+								$linked_user = get_user_by('ID', $target_user_id);
+								$data['user_id'] = $target_user_id;
+								$data['user_login'] = $linked_user ? $linked_user->user_login : (isset($data['user_login']) ? $data['user_login'] : '');
+								$data['user_email'] = $linked_user ? $linked_user->user_email : (isset($data['user_email']) ? $data['user_email'] : '');
+								$data['user_pass'] = '';
+							} else {
+								// No linked WP user yet - keep blank credentials.
+								$data['user_id'] = '';
+								$data['user_login'] = '';
+								$data['user_email'] = '';
+								$data['user_pass'] = '';
+							}
+						}
+						// Handle Existing User option
+						elseif ($login_option == 'existing') {
+							$existing_username = isset($_POST['default']['existing_username']) ? sanitize_text_field($_POST['default']['existing_username']) : '';
+							
+							if (empty($existing_username)) {
+								return educare_show_msg('<b>Existing Username is required!</b> Please enter an existing username.', false);
 							}
 							
-							if ($user_id) {
-								// Update the user
-								$crud_user = wp_update_user($user_data);
-								// Update user login
-								$wpdb->update(
-									$wpdb->users,
-									['user_login' => $new_username],
-									['ID' => $user_id]
-								);
-							} else {
-								// Insert the user
-								unset($user_data['ID']);
-								$crud_user = wp_insert_user($user_data);
+							// Find user by username
+							$existing_user = get_user_by('login', $existing_username);
+							
+							if (!$existing_user) {
+								return educare_show_msg('<b>User not found!</b> The username "'.esc_html($existing_username).'" does not exist. Please enter a valid existing username.', false);
+							}
+							
+							// Link to existing user
+							$data['user_id'] = $existing_user->ID;
+							$data['user_login'] = $existing_user->user_login;
+							$data['user_email'] = $existing_user->user_email;
+							$data['user_pass'] = ''; // Don't store password for existing users
+							delete_user_meta($existing_user->ID, 'educare_login_disabled');
+							
+							// Update user role if needed
+							$roles = sanitize_text_field($roles);
+							$educare_role = 'educare_'.$roles;
+							
+							// Check if the role exists, if not use subscriber as fallback
+							if (!get_role($educare_role)) {
+								$educare_role = 'subscriber';
+							}
+							
+							// Update user role and meta
+							$existing_user->set_role($educare_role);
+							update_user_meta($existing_user->ID, 'roles', $roles);
+						}
+						// Handle New User option
+						elseif ($login_option == 'new') {
+							$new_username = isset($data['user_login']) ? sanitize_text_field($data['user_login']) : '';
+							$new_email = isset($data['user_email']) ? sanitize_text_field($data['user_email']) : '';
+
+							if (empty($new_username)) {
+								return educare_show_msg('<b>Username is required!</b> Please enter a username.', false);
+							}
+							
+							if (empty($new_email)) {
+								return educare_show_msg('<b>Email is required!</b> Please enter a login email.', false);
 							}
 
-							if (!is_wp_error($crud_user)) {
-								// echo 'User created successfully';
-								$data['user_id'] = $crud_user;
+							$username_exists = username_exists($new_username);
+							$email_exists = email_exists($new_email);
+
+							// Ensure old_email is a string to prevent null being passed to email_exists()
+							$old_email = $old_email ? $old_email : '';
+							
+							if ($username_exists && ($username_exists != username_exists($old_username)) && $email_exists && ($email_exists != email_exists($old_email))) {
+								// Both username and email exist
+								return educare_show_msg('<b>Username</b> and <b>Email</b> already exist.', false);
+							} elseif ($username_exists && ($username_exists != username_exists($old_username))) {
+								// Username exists
+								return educare_show_msg('<b>Username</b> already exists.', false);
+							} elseif ($email_exists && ($email_exists != email_exists($old_email))) {
+								// Email exists
+								return educare_show_msg('<b>Email</b> already exists.', false);
+							} elseif (!is_email($new_email)) {
+								// The email is not valid.
+								return educare_show_msg('<b>Invalid Email.</b> Please enter a valid email address.', false);
 							} else {
-								if ($import) {
-									return 'error_creating_user';
-								} else {
-									return educare_show_msg('Error creating user: ' . $crud_user->get_error_message(), false);
+								$roles = sanitize_text_field($roles);
+								$educare_role = 'educare_'.$roles;
+								
+								// Check if the role exists, if not use subscriber as fallback
+								if (!get_role($educare_role)) {
+									$educare_role = 'subscriber';
 								}
 								
+								$user_data = array(
+									'ID' => $user_id,
+									'user_login' => $new_username,
+									'user_email' => $new_email,
+									'user_nicename' => $new_username,
+									'display_name' => sanitize_text_field($data['Name']),
+									'role' => $educare_role,
+									'meta_input' => array (
+										'roles' => $roles
+									)
+								);
+
+								// Only process password if explicitly provided during editing, or if required for new user
+								if (isset($_POST['default']['user_pass']) && !empty($_POST['default']['user_pass'])) {
+									$user_data['user_pass'] = $_POST['default']['user_pass'];
+								} else {
+									// During editing, skip password processing unless explicitly requested
+									if ($is_editing) {
+										// Don't modify existing password during editing
+										unset($user_data['user_pass']);
+									} else {
+										// For new users, password is required
+										if (!isset($data['user_pass']) || empty($data['user_pass'])) {
+											// Empty password
+											return educare_show_msg('<b>Password should not be empty!</b> Please enter password.', false);
+										} else {
+											// Set the password from data array
+											$user_data['user_pass'] = $data['user_pass'];
+										}
+									}
+								}
+								
+								if ($user_id) {
+									// Update the user
+									$crud_user = wp_update_user($user_data);
+									// Update user login
+									$wpdb->update(
+										$wpdb->users,
+										['user_login' => $new_username],
+										['ID' => $user_id]
+									);
+								} else {
+									// Insert the user
+									unset($user_data['ID']);
+									
+									// For debugging, log the user data being inserted (without password for security)
+									if ($import) {
+										$debug_data = $user_data;
+										unset($debug_data['user_pass']); // Don't log passwords
+										error_log('Educare Import - User data: ' . print_r($debug_data, true));
+									}
+									
+									$crud_user = wp_insert_user($user_data);
+								}
+
+								if (!is_wp_error($crud_user)) {
+									// User created/updated successfully
+									$data['user_id'] = $crud_user;
+									delete_user_meta((int) $crud_user, 'educare_login_disabled');
+								} else {
+									if ($import) {
+										// For debugging, let's log the actual error
+										error_log('Educare Import Error: ' . $crud_user->get_error_message());
+										return 'error_creating_user';
+									} else {
+										return educare_show_msg('Error creating user: ' . $crud_user->get_error_message(), false);
+									}
+								}
 							}
 						}
 					}
@@ -1550,32 +2263,42 @@ function educare_crud_data_new($import = false) {
 					}
 				}
 
+				if ($roles === 'results' && empty($id)) {
+					$_POST['Details'] = educare_results_get_enriched_details_for_insert($data);
+				}
+
+				// Rebuild student Details JSON on update so empty/missing Details
+				// can be auto-recovered when admin clicks "Update".
+				if ($roles === 'students' && !empty($id)) {
+					$_POST['Details'] = educare_students_rebuild_details_for_update($data);
+				}
+
+				// Preserve existing JSON columns during update when form payload omits them.
+				// This prevents accidental data loss (e.g., empty Details/Others/Subject being
+				// written while editing from views that do not post all sections).
 				if (isset($_POST['Details']) && !empty($_POST['Details'])) {
-					// The 'details' POST variable exists and is not empty
-					$data['Details'] = json_encode($_POST['Details']);
-				} else {
-					// The 'details' POST variable does not exist or is empty
-					// Handle the error or set a default value
-					// $data['Details'] = '';
-					$data['Details'] = array();
+					$data['Details'] = wp_json_encode($_POST['Details']);
+				} elseif (empty($id) && !isset($data['Details'])) {
+					// For inserts, ensure column has a safe default.
+					$data['Details'] = '';
 				}
 
 				if (isset($_POST['Others']) && !empty($_POST['Others'])) {
-					// The 'details' POST variable exists and is not empty
-					$data['Others'] = json_encode($_POST['Others']);
-				} else {
-					// The 'details' POST variable does not exist or is empty
-					// Handle the error or set a default value
-					// $data['Others'] = '';
-					$data['Others'] = array();
+					$data['Others'] = wp_json_encode($_POST['Others']);
+				} elseif (empty($id) && !isset($data['Others'])) {
+					$data['Others'] = '';
 				}
 
 				if (isset($_POST['Subject'][0]) && !empty($_POST['Subject'][0])) {
-					$data['Subject'] = json_encode($_POST['Subject'][0]);
-				} else {
-					// Handle the error or set a default value
-					// $data['Subject'] = '';
-					$data['Subject'] = array();
+					if ( $roles === 'results' && function_exists( 'educare_results_apply_prior_term_enrichment_before_save' ) ) {
+						educare_results_apply_prior_term_enrichment_before_save();
+					}
+					if ( function_exists( 'educare_normalize_subject_marks_map' ) && is_array( $_POST['Subject'][0] ) ) {
+						$_POST['Subject'][0] = educare_normalize_subject_marks_map( $_POST['Subject'][0] );
+					}
+					$data['Subject'] = wp_json_encode($_POST['Subject'][0]);
+				} elseif (empty($id) && !isset($data['Subject'])) {
+					$data['Subject'] = '';
 				}
 			}
 
@@ -1660,24 +2383,290 @@ function educare_crud_data_new($import = false) {
 
 					// Perform the update
 					if (isset($_POST['delete'])) {
-						// Execute the DELETE query
-						$process = $wpdb->delete( $table_name, $where );
-						
-						if (get_userdata($user_id) !== false) {
-							// User exists, force to delete user
-							if (!wp_delete_user($user_id)) {
-								// Failed to delete user.
-								echo educare_show_msg('Failed to delete user.', false);
+						// Deletion Whitelist + manage_options (shared with All Results / Mark Sheet)
+						$current_user = wp_get_current_user();
+						$user_login = $current_user->user_login;
+						$user_roles = $current_user->roles;
+
+						if ( ! function_exists( 'educare_user_can_delete_records' ) || ! educare_user_can_delete_records() ) {
+							$is_whitelisted = function_exists( 'educare_is_user_whitelisted_for_deletion' ) && educare_is_user_whitelisted_for_deletion();
+							if ( ! $is_whitelisted ) {
+								return educare_show_msg('<b>🚫 DELETION ABSOLUTELY DENIED:</b> User "' . esc_html($user_login) . '" is not authorized to delete ' . esc_html($roles) . '. Only specifically whitelisted administrators can delete records. Current user role: ' . esc_html(implode(', ', $user_roles)) . '. This action has been logged. <a href="' . esc_url(admin_url('admin.php?page=educare-deletion-whitelist')) . '">Manage Whitelist</a>', false);
 							}
-						} else {
-							// User does not exist
-							echo educare_show_msg('User does not exist! in WP users list!', false);
+							return educare_show_msg('<b>🚫 DELETION DENIED:</b> Even whitelisted users must have Administrator privileges (manage_options). <a href="' . esc_url(admin_url('admin.php?page=educare-deletion-whitelist')) . '">Manage Whitelist</a>', false);
 						}
 
-					} else {
-						$process = $wpdb->update( $table_name, $data, $where );
-						update_user_meta($user_id, 'user_id', $id);
+						error_log("EDUCARE DELETION: User '$user_login' with roles [" . implode(', ', $user_roles) . "] attempted to delete $roles at " . date('Y-m-d H:i:s'));
+
+						// Execute the DELETE query
+						$process = $wpdb->delete( $table_name, $where );
+
+						// Only remove linked WP users for students/teachers accounts
+						if ( ( $roles === 'students' || $roles === 'teachers' ) && ! empty( $user_id ) ) {
+							if ( get_userdata( $user_id ) !== false ) {
+								if ( ! wp_delete_user( $user_id ) ) {
+									echo educare_show_msg( 'Failed to delete user.', false );
+								}
+							}
+						}
+
+									} else {
+					// RESTRICTED EDIT ACCESS: Use existing capabilities where available, restrict others to super admin
+					$has_edit_permission = false;
+					
+					// Check if user can edit data in this context
+					if (educare_can_edit_data($roles)) {
+						$has_edit_permission = true;
+					} elseif ($roles == 'results' && current_user_can('edit_educare_results')) {
+						$has_edit_permission = true;
+					} elseif (current_user_can('manage_options')) {
+						$has_edit_permission = true;
 					}
+					
+					if (!$has_edit_permission) {
+						// Check if user is a principal trying to edit results
+						if (educare_is_principal() && $roles === 'results') {
+							return educare_show_msg('<b>🚫 PRINCIPAL EDIT DENIED:</b> As a Principal, you can only add your comments and signature to the Principal Remarks section. You cannot edit other result data.', false);
+						} else {
+							return educare_show_msg('<b>🚫 EDIT DENIED:</b> You do not have permission to edit ' . esc_html($roles) . '. Contact your system administrator if you believe you should have this permission.', false);
+						}
+					}
+					
+                    if ($roles === 'results') {
+                        unset($data['user_id']);
+                    }
+
+					// Enforce Card Settings percentage caps (e.g. CA 1 at 20%) before update.
+					if ( $roles === 'results' && isset( $_POST['Subject'][0] ) && is_array( $_POST['Subject'][0] )
+						&& function_exists( 'educare_collect_mark_max_violations' ) ) {
+						$mark_max_errors = educare_collect_mark_max_violations( $_POST['Subject'][0] );
+						if ( ! empty( $mark_max_errors ) ) {
+							return educare_show_msg( educare_mark_max_violation_message( $mark_max_errors ), false );
+						}
+					}
+
+                    // Capture pre-update values for comparison
+                    $pre_update_row = null;
+                    if ($roles == 'results' && isset($data['Regi_No'])) {
+                        $pre_update_row = $wpdb->get_row($wpdb->prepare("SELECT Name, Regi_No, Class, Year FROM $table_name WHERE id = %d", $id));
+                    }
+
+                    $process = $wpdb->update( $table_name, $data, $where );
+                    if ($roles !== 'results' && !empty($user_id)) {
+                        update_user_meta($user_id, 'user_id', $id);
+                    }
+                    
+                    // Synchronize Regi_No changes between results and students tables (compare against pre-update value)
+                    if ($roles == 'results' && isset($data['Regi_No'])) {
+                        $educare_students = $wpdb->prefix . 'educare_students';
+                        $linked_student_row = null;
+                        if ($pre_update_row) {
+                            $lookup_regi = $pre_update_row->Regi_No;
+                            $lookup_class = isset($data['Class']) ? $data['Class'] : $pre_update_row->Class;
+                            $lookup_year = isset($data['Year']) ? $data['Year'] : (isset($pre_update_row->Year) ? $pre_update_row->Year : '');
+                            if ($lookup_regi !== '' && $lookup_class !== '') {
+                                if ($lookup_year !== '') {
+                                    $linked_student_row = $wpdb->get_row($wpdb->prepare(
+                                        "SELECT id, user_id, user_login, user_email FROM $educare_students WHERE Regi_No = %s AND Class = %s AND Year = %s LIMIT 1",
+                                        $lookup_regi,
+                                        $lookup_class,
+                                        $lookup_year
+                                    ));
+                                }
+                                if (!$linked_student_row) {
+                                    $linked_student_row = $wpdb->get_row($wpdb->prepare(
+                                        "SELECT id, user_id, user_login, user_email FROM $educare_students WHERE Regi_No = %s AND Class = %s LIMIT 1",
+                                        $lookup_regi,
+                                        $lookup_class
+                                    ));
+                                }
+                            }
+                        }
+                        $linked_user_id = $linked_student_row ? (int) $linked_student_row->user_id : 0;
+                        $linked_user_login = $linked_student_row ? $linked_student_row->user_login : '';
+                        $linked_user_email = $linked_student_row ? $linked_student_row->user_email : '';
+
+                        if ($pre_update_row && $pre_update_row->Regi_No !== $data['Regi_No']) {
+                            // Prefer linked student record, else fall back to user_id + Class + Year
+                            $target_student_id = 0;
+                            if ($linked_student_row) {
+                                $target_student_id = (int) $linked_student_row->id;
+                            } elseif (isset($data['Student_ID']) && (int)$data['Student_ID'] > 0) {
+                                $target_student_id = (int)$data['Student_ID'];
+                            }
+
+                            if ($target_student_id > 0) {
+                                $wpdb->update(
+                                    $educare_students,
+                                    array('Regi_No' => $data['Regi_No']),
+                                    array('id' => $target_student_id)
+                                );
+                            } else {
+                                // Build where using best available identifiers
+                                $where = array(
+                                    'user_id' => !empty($data['user_id']) ? $data['user_id'] : $linked_user_id,
+                                    'Class' => isset($data['Class']) ? $data['Class'] : $pre_update_row->Class,
+                                );
+                                // Include Year to target the correct session if available
+                                $where_year = isset($data['Year']) ? $data['Year'] : (isset($pre_update_row->Year) ? $pre_update_row->Year : null);
+                                if ($where_year !== null) {
+                                    $where['Year'] = $where_year;
+                                }
+                                $wpdb->update(
+                                    $educare_students,
+                                    array('Regi_No' => $data['Regi_No']),
+                                    $where
+                                );
+
+                                // Fallback 1: update by previous Regi_No + Class + Year if first attempt matched 0 rows
+                                if ($wpdb->rows_affected === 0 && !empty($pre_update_row->Regi_No)) {
+                                    $fallback_where = array(
+                                        'Regi_No' => $pre_update_row->Regi_No,
+                                        'Class' => isset($data['Class']) ? $data['Class'] : $pre_update_row->Class,
+                                    );
+                                    if ($where_year !== null) {
+                                        $fallback_where['Year'] = $where_year;
+                                    }
+                                    $wpdb->update(
+                                        $educare_students,
+                                        array('Regi_No' => $data['Regi_No']),
+                                        $fallback_where
+                                    );
+                                }
+
+                                // Fallback 2: update by Name + Class + Year
+                                if ($wpdb->rows_affected === 0) {
+                                    $student_name = isset($data['Name']) ? $data['Name'] : (isset($pre_update_row->Name) ? $pre_update_row->Name : '');
+                                    if (!empty($student_name)) {
+                                        $fallback_where2 = array(
+                                            'Name' => $student_name,
+                                            'Class' => isset($data['Class']) ? $data['Class'] : $pre_update_row->Class,
+                                        );
+                                        if ($where_year !== null) {
+                                            $fallback_where2['Year'] = $where_year;
+                                        }
+                                        $wpdb->update(
+                                            $educare_students,
+                                            array('Regi_No' => $data['Regi_No']),
+                                            $fallback_where2
+                                        );
+                                    }
+                                }
+
+                                // Fallback 3: update by user_login + Class + Year (helps when user_id mismatch)
+                                if ($wpdb->rows_affected === 0) {
+                                    $user_login = isset($data['user_login']) ? $data['user_login'] : '';
+                                    if (empty($user_login)) {
+                                        // Try fetch from students table via user_id
+                                        $user_login = $wpdb->get_var($wpdb->prepare("SELECT user_login FROM $educare_students WHERE user_id = %d LIMIT 1", !empty($data['user_id']) ? $data['user_id'] : $linked_user_id));
+                                        if (empty($user_login) && $linked_user_login !== '') {
+                                            $user_login = $linked_user_login;
+                                        }
+                                    }
+                                    if (!empty($user_login)) {
+                                        $fallback_where3 = array(
+                                            'user_login' => $user_login,
+                                            'Class' => isset($data['Class']) ? $data['Class'] : $pre_update_row->Class,
+                                        );
+                                        if ($where_year !== null) {
+                                            $fallback_where3['Year'] = $where_year;
+                                        }
+                                        $wpdb->update(
+                                            $educare_students,
+                                            array('Regi_No' => $data['Regi_No']),
+                                            $fallback_where3
+                                        );
+                                    }
+                                }
+
+                                // Fallback 4: update by user_email + Class + Year
+                                if ($wpdb->rows_affected === 0) {
+                                    $user_email = isset($data['user_email']) ? $data['user_email'] : $linked_user_email;
+                                    if (!empty($user_email)) {
+                                        $fallback_where4 = array(
+                                            'user_email' => $user_email,
+                                            'Class' => isset($data['Class']) ? $data['Class'] : $pre_update_row->Class,
+                                        );
+                                        if ($where_year !== null) {
+                                            $fallback_where4['Year'] = $where_year;
+                                        }
+                                        $wpdb->update(
+                                            $educare_students,
+                                            array('Regi_No' => $data['Regi_No']),
+                                            $fallback_where4
+                                        );
+                                    }
+                                }
+
+                                // Fallback 5: update by user_id + Class (ignore Year) if still not matched
+                                if ($wpdb->rows_affected === 0) {
+                                    $fallback_where5 = array(
+                                        'user_id' => !empty($data['user_id']) ? $data['user_id'] : $linked_user_id,
+                                        'Class' => isset($data['Class']) ? $data['Class'] : $pre_update_row->Class,
+                                    );
+                                    $wpdb->update(
+                                        $educare_students,
+                                        array('Regi_No' => $data['Regi_No']),
+                                        $fallback_where5
+                                    );
+                                }
+
+                                // Fallback 6: update by Name + Class (ignore Year)
+                                if ($wpdb->rows_affected === 0) {
+                                    $student_name = isset($data['Name']) ? $data['Name'] : (isset($pre_update_row->Name) ? $pre_update_row->Name : '');
+                                    if (!empty($student_name)) {
+                                        $fallback_where6 = array(
+                                            'Name' => $student_name,
+                                            'Class' => isset($data['Class']) ? $data['Class'] : $pre_update_row->Class,
+                                        );
+                                        $wpdb->update(
+                                            $educare_students,
+                                            array('Regi_No' => $data['Regi_No']),
+                                            $fallback_where6
+                                        );
+                                    }
+                                }
+
+                                // Fallback 7: update by user_email + Class (ignore Year)
+                                if ($wpdb->rows_affected === 0) {
+                                    $user_email = isset($data['user_email']) ? $data['user_email'] : $linked_user_email;
+                                    if (!empty($user_email)) {
+                                        $fallback_where7 = array(
+                                            'user_email' => $user_email,
+                                            'Class' => isset($data['Class']) ? $data['Class'] : $pre_update_row->Class,
+                                        );
+                                        $wpdb->update(
+                                            $educare_students,
+                                            array('Regi_No' => $data['Regi_No']),
+                                            $fallback_where7
+                                        );
+                                    }
+                                }
+
+                                // Fallback 8: update by user_login + Class (ignore Year)
+                                if ($wpdb->rows_affected === 0) {
+                                    $user_login = isset($data['user_login']) ? $data['user_login'] : $linked_user_login;
+                                    if (!empty($user_login)) {
+                                        $fallback_where8 = array(
+                                            'user_login' => $user_login,
+                                            'Class' => isset($data['Class']) ? $data['Class'] : $pre_update_row->Class,
+                                        );
+                                        $wpdb->update(
+                                            $educare_students,
+                                            array('Regi_No' => $data['Regi_No']),
+                                            $fallback_where8
+                                        );
+                                    }
+                                }
+
+                                // Optional debug log for admins
+                                if (current_user_can('manage_options')) {
+                                    error_log('Educare Regi_No sync: rows_affected=' . $wpdb->rows_affected . ' target_regi_no=' . $data['Regi_No'] . ' student_table=' . $educare_students);
+                                }
+                            }
+                        }
+                    }
+				}
 
 					// Check if the update was successful
 					if ( $process === false ) {
@@ -1686,6 +2675,9 @@ function educare_crud_data_new($import = false) {
 						return educare_show_msg('There was an error processing your request');
 					} elseif ( $process == 0 ) {
 						// no rows were updated, handle accordingly
+						if ( $roles === 'students' && ! empty( $id ) && ! isset( $_POST['delete'] ) && function_exists( 'educare_sync_student_emails' ) ) {
+							educare_sync_student_emails( $id, isset( $educare_email_sync_before ) ? $educare_email_sync_before : null );
+						}
 						return educare_show_msg('No changes were found in this request');
 					} else {
 						// update was successful, handle accordingly
@@ -1695,12 +2687,36 @@ function educare_crud_data_new($import = false) {
 							$_POST = array();
 							return educare_show_msg('Successfully deleted ' . esc_html( $roles ));
 						} else {
+							if ( $roles === 'students' && ! empty( $id ) && function_exists( 'educare_sync_student_emails' ) ) {
+								educare_sync_student_emails( $id, isset( $educare_email_sync_before ) ? $educare_email_sync_before : null );
+							}
 							return educare_show_msg(esc_html( ucfirst($roles) ) . ' update was successful');
 						}
 					}
 
 				} else {
 					// if request for insert
+					// RESTRICTED ADD ACCESS: Only super admin can add by default
+					// Allow explicit capability for student admins to add students
+					if (!current_user_can('manage_options')) {
+						$can_add_override = ($roles === 'students' && current_user_can('add_educare_students'));
+						if (!$can_add_override) {
+							return educare_show_msg('<b>🚫 ADD DENIED:</b> You do not have permission to create ' . esc_html($roles) . '. Only super administrators can add new records. Contact your system administrator if you believe you should have this permission.', false);
+						}
+					}
+					
+					// Enforce Card Settings percentage caps before insert.
+					if ( $roles === 'results' && isset( $_POST['Subject'][0] ) && is_array( $_POST['Subject'][0] )
+						&& function_exists( 'educare_collect_mark_max_violations' ) ) {
+						$mark_max_errors = educare_collect_mark_max_violations( $_POST['Subject'][0] );
+						if ( ! empty( $mark_max_errors ) ) {
+							if ( $import ) {
+								return 'error';
+							}
+							return educare_show_msg( educare_mark_max_violation_message( $mark_max_errors ), false );
+						}
+					}
+
 					// Data is unique, insert into table
 					$insert = $wpdb->insert($table_name, $data);
 					
@@ -1726,6 +2742,10 @@ function educare_crud_data_new($import = false) {
 							if (isset($crud_user)) {
 								update_user_meta($crud_user, 'user_id', $data_id);
 							}
+						}
+
+						if ( $roles === 'students' && function_exists( 'educare_sync_student_emails' ) ) {
+							educare_sync_student_emails( $data_id, null );
 						}
 
 						// Show success msgs
@@ -1755,17 +2775,53 @@ function educare_crud_data_new($import = false) {
  * @param string $roles The user's role (e.g., 'results', 'students', 'teachers').
  * @return void Outputs the HTML form elements for adding, editing, or viewing data.
  */
-function educare_get_forms($roles = 'results') {
+function educare_get_forms($roles = 'results', $args = array()) {
 	if (isset($_POST['roles'])) {
 		$roles = sanitize_text_field( $_POST['roles'] );
 	}
+
+	$args = wp_parse_args(
+		is_array( $args ) ? $args : array(),
+		array(
+			'form_id'      => 'crud-forms',
+			'wrapper_id'   => 'educare-form',
+			'readonly'     => false,
+			'bulk_context' => false,
+			'bulk_filter'  => array(),
+		)
+	);
 	
 	?>
 	<!-- <h1>Subject Form</h1> -->
-	<div id="educare-form">
-		<form id="crud-forms" class="add_results" method="post" action=""><!-- Replace "submit.php" with the filename of your PHP script -->
+	<div id="<?php echo esc_attr( $args['wrapper_id'] ); ?>" class="educare-form-wrapper">
+		<form id="<?php echo esc_attr( $args['form_id'] ); ?>" class="add_results educare-crud-form" method="post" action="">
 			<div class="content">
 				<input type="hidden" name="roles" value="<?php echo esc_attr($roles) ;?>">
+				<?php
+				if ( $args['bulk_context'] && is_array( $args['bulk_filter'] ) ) {
+					echo '<input type="hidden" name="bulk_results_stay" value="1">';
+					foreach ( $args['bulk_filter'] as $filter_key => $filter_value ) {
+						if ( $filter_value === '' || $filter_value === null ) {
+							continue;
+						}
+						echo '<input type="hidden" name="bulk_filter_' . esc_attr( $filter_key ) . '" value="' . esc_attr( $filter_value ) . '">';
+					}
+					if ( ! empty( $_GET['page'] ) ) {
+						echo '<input type="hidden" name="bulk_filter_page" value="' . esc_attr( sanitize_text_field( wp_unslash( $_GET['page'] ) ) ) . '">';
+					}
+					if ( isset( $_GET['update-data'] ) ) {
+						echo '<input type="hidden" name="bulk_filter_update-data" value="1">';
+					}
+					if ( isset( $_GET['add-data'] ) ) {
+						echo '<input type="hidden" name="bulk_filter_add-data" value="1">';
+					}
+					if ( ! empty( $_GET['view_only'] ) ) {
+						echo '<input type="hidden" name="bulk_filter_view_only" value="1">';
+					}
+					echo '<input type="hidden" name="bulk_form_id" value="' . esc_attr( $args['form_id'] ) . '">';
+					echo '<input type="hidden" name="bulk_wrapper_id" value="' . esc_attr( $args['wrapper_id'] ) . '">';
+				}
+				?>
 
 				<?php
 				$id = '';
@@ -1776,13 +2832,43 @@ function educare_get_forms($roles = 'results') {
 					}
 				}
 
-				if (isset($_POST['Others']['Photos'])) {
-					$photos = $_POST['Others']['Photos'];
-				} else {
-					$photos = '';
+				// Default Photos section - Restricted access based on user role
+				// Get the current class from form data to check class-specific permissions
+				$current_class = '';
+				if (isset($_POST['default']['Class']) && !empty($_POST['default']['Class'])) {
+					$current_class = sanitize_text_field($_POST['default']['Class']);
+				} elseif (isset($_POST['Class']) && !empty($_POST['Class'])) {
+					$current_class = sanitize_text_field($_POST['Class']);
 				}
+				
+				// Debug information for administrators
+				if (current_user_can('manage_options')) {
+					echo '<div class="notice notice-info" style="margin: 10px 0; padding: 10px; background: #e7f3ff; border: 1px solid #b3d9ff; border-radius: 4px; font-size: 12px;">';
+					echo '<strong>Debug Info:</strong> Current Class: "' . esc_html($current_class) . '", User ID: ' . get_current_user_id() . ', Can Edit: ' . (educare_can_edit_master_mistress_remarks_for_class($current_class) ? 'Yes' : 'No');
+					echo '</div>';
+				}
+				
+				// Check if user is super admin or has specific edit permissions for this class
+				$can_edit_photos = current_user_can('manage_options') || 
+								  (educare_is_principal() && $roles === 'results') ||
+								  (current_user_can('edit_educare_results') && educare_can_edit_master_mistress_remarks_for_class($current_class)) ||
+								  current_user_can('add_educare_students');
+				
+				if ($can_edit_photos) {
+					if (isset($_POST['Others']['Photos'])) {
+						$photos = $_POST['Others']['Photos'];
+					} else {
+						$photos = '';
+					}
 
-				educare_files_selector($photos);
+					educare_files_selector($photos);
+				} else {
+					// Show restricted access message for Default Photos
+					echo '<div class="notice notice-warning" style="margin: 10px 0; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 4px;">';
+					echo '<strong>'.__('Default Photos Access Restricted:', 'educare').'</strong> ';
+					echo __('You cannot modify student photos. Contact your administrator for edit permissions.', 'educare');
+					echo '</div>';
+				}
 
 				$show_roles = $roles;
 
@@ -1790,69 +2876,85 @@ function educare_get_forms($roles = 'results') {
 					$show_roles = 'students';
 				}
 
-				// Student details begin
-				echo '<h2>'.sprintf(__('%s Details', 'educare'), esc_html__(ucfirst($show_roles), 'educare')).'</h2>';
-				
-				$requred = educare_check_status('display');
-				$requred_title = educare_requred_data($requred, true);
-				// $requred_fields = educare_combine_fields($requred, $ignore);
-				// $requred_data = educare_combine_fields($requred);
-				$requred_title['auto_fill'] = true;
-				$requred_title = educare_roles_wise_filed(array('roles' => $roles, 'fields' => $requred_title));
-				
+				// Students Details section - Restricted access based on user role
+				// Use the same class variable for consistency
+				// Check if user is super admin or has specific edit permissions for this class
+				$can_edit_details = current_user_can('manage_options') || 
+								   (educare_is_principal() && $roles === 'results') ||
+								   (current_user_can('edit_educare_results') && educare_can_edit_master_mistress_remarks_for_class($current_class)) ||
+								   current_user_can('add_educare_students');
 
-				// atik
-				// if (!current_user_can( 'administrator' )) {
-				// 	$user_school = get_user_meta(get_current_user_id(), 'School', true);
-				// 	if ($user_school) {
-				// 		unset($requred_title['School']);
-				// 	}
-				// }
-
-				if ($roles == 'results') {
-					unset($requred_title['user_pin']);
-				}
-				
+				// Ensure loop counter is always defined for later closing div logic
 				$i = 0;
+				
+				if ($can_edit_details) {
+					echo '<h2>'.sprintf(__('%s Details', 'educare'), esc_html__(ucfirst($show_roles), 'educare')).'</h2>';
+					
+					$requred = educare_check_status('display');
+					$requred_title = educare_requred_data($requred, true);
+					// $requred_fields = educare_combine_fields($requred, $ignore);
+					// $requred_data = educare_combine_fields($requred);
+					$requred_title['auto_fill'] = true;
+					$requred_title = educare_roles_wise_filed(array('roles' => $roles, 'fields' => $requred_title));
+					
 
-				foreach ($requred_title as $key => $value) {
-					if($key == 'user_pass' or $key == 'user_pin') {
-						continue;
+					// atik
+					// if (!current_user_can( 'administrator' )) {
+					// 	$user_school = get_user_meta(get_current_user_id(), 'School', true);
+					// 	if ($user_school) {
+					// 		unset($requred_title['School']);
+					// 	}
+					// }
+
+					if ($roles == 'results') {
+						unset($requred_title['user_pin']);
 					}
+					
+					foreach ($requred_title as $key => $value) {
+						if($key == 'user_pass' or $key == 'user_pin') {
+							continue;
+						}
 
-					if($key == 'Name' || $key == 'Roll_No' || $key == 'Regi_No') {
-						$field_value = '';
+						if($key == 'Name' || $key == 'Roll_No' || $key == 'Regi_No') {
+							$field_value = '';
 
-						if (isset($_POST['default'])) {
-							if (key_exists($key, $_POST['default'])) {
-								$field_value  = sanitize_text_field( $_POST['default'][$key] );
+							if (isset($_POST['default'])) {
+								if (key_exists($key, $_POST['default'])) {
+									$field_value  = sanitize_text_field( $_POST['default'][$key] );
+								}
+							}
+							
+							echo '<p>'.esc_html__($value, 'educare').':</p>';
+							echo '<input type="text" name="default['.esc_attr($key).']" value="'.esc_attr($field_value).'" placeholder="'.sprintf(__('Enter %s', 'educare'), esc_attr__($value, 'educare')).'">';
+						} else {
+							$i++;
+							if($i % 2 == 1) {
+								echo '<div class="select">';
+							}
+
+							if ($key == 'auto_fill') {
+								// you need to remove name="auto_fill" when direcly request. otherwise it's auto fill bassed on old results. that massed query! (this is for AJAX only)
+								echo '<div class="flex-end"><div name="auto_fill" class="educare_button crud-forms" style="margin: 0px;" title="'.__('Get data from specific student by roll no, regi no, class and year.', 'educare').'">'.__('Auto Fill', 'educare').'</div></div>';
+							} else {
+								echo '<div>';
+								echo '<p>'.esc_html__($value, 'educare').':</p>';
+								echo '<select id="'.esc_attr($key).'" name="default['.esc_attr($key).']">';
+								educare_get_option($key);
+								echo '</select>';
+								echo '</div>';
+							}
+
+							if($i % 2 == 0) {
+								echo '</div>';
 							}
 						}
-						
-						echo '<p>'.esc_html__($value, 'educare').':</p>';
-						echo '<input type="text" name="default['.esc_attr($key).']" value="'.esc_attr($field_value).'" placeholder="'.sprintf(__('Enter %s', 'educare'), esc_attr__($value, 'educare')).'">';
-					} else {
-						$i++;
-						if($i % 2 == 1) {
-							echo '<div class="select">';
-						}
-
-						if ($key == 'auto_fill') {
-							// you need to remove name="auto_fill" when direcly request. otherwise it's auto fill bassed on old results. that massed query! (this is for AJAX only)
-							echo '<div class="flex-end"><div name="auto_fill" class="educare_button crud-forms" style="margin: 0px;" title="'.__('Get data from specific student by roll no, regi no, class and year.', 'educare').'">'.__('Auto Fill', 'educare').'</div></div>';
-						} else {
-							echo '<div>';
-							echo '<p>'.esc_html__($value, 'educare').':</p>';
-							echo '<select id="'.esc_attr($key).'" name="default['.esc_attr($key).']">';
-							educare_get_option($key);
-							echo '</select>';
-							echo '</div>';
-						}
-
-						if($i % 2 == 0) {
-							echo '</div>';
-						}
 					}
+				} else {
+					// Show restricted access message for Students Details
+					echo '<div class="notice notice-warning" style="margin: 10px 0; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 4px;">';
+					echo '<strong>'.__('Students Details Access Restricted:', 'educare').'</strong> ';
+					echo __('You cannot modify student details. Contact your administrator for edit permissions.', 'educare');
+					echo '</div>';
 				}
 
 				if($i % 2 == 1) {
@@ -1866,11 +2968,40 @@ function educare_get_forms($roles = 'results') {
 					if ($user_profiles == 'checked') {
 						echo '<div class="pass-control">';
 						$user_login = $user_email = $user_pass = '';
+						$login_option = '';
 						
 						if (isset($_POST['default'])) {
 							$user_login = sanitize_text_field( $_POST['default']['user_login'] );
 							$user_email = sanitize_text_field( $_POST['default']['user_email'] );
 							$user_pass = sanitize_text_field( $_POST['default']['user_pass'] );
+							$login_option = isset($_POST['default']['login_option']) ? sanitize_text_field($_POST['default']['login_option']) : '';
+						}
+
+						// Check if editing existing record
+						$is_editing = isset($_POST['id']) || isset($_POST['search']);
+						
+						// Check if there's an existing user_id in the POST data (from database)
+						$existing_user_id = '';
+						if (isset($_POST['default']['user_id']) && !empty($_POST['default']['user_id'])) {
+							$existing_user_id = sanitize_text_field($_POST['default']['user_id']);
+						}
+						
+						// If editing and user_id exists, default to existing user and populate username
+						if ($is_editing && !empty($existing_user_id)) {
+							$user_is_disabled = (get_user_meta((int) $existing_user_id, 'educare_login_disabled', true) === '1');
+							if (empty($login_option)) {
+								$login_option = $user_is_disabled ? 'disallow' : 'existing';
+							}
+							// Get the existing user's login name
+							$existing_user_obj = get_user_by('ID', $existing_user_id);
+							if ($existing_user_obj && empty($user_login)) {
+								$user_login = $existing_user_obj->user_login;
+							}
+						}
+
+						// Add mode fallback when editing records without a linked user.
+						if ($is_editing && empty($existing_user_id) && empty($login_option)) {
+							$login_option = 'disallow';
 						}
 
 						$user_pass = $disabled = '';
@@ -1880,38 +3011,229 @@ function educare_get_forms($roles = 'results') {
 							$user_pass = sanitize_text_field( $_POST['default']['user_pass'] );
 						}
 
-						if (isset($_POST['id']) or isset($_POST['search'])) {
+						if ($is_editing) {
 							$user_pass = '';
 							$disabled = 'disabled';
 							$placegolder = 'Click here for update';
 						}
 
-						echo '<h2>'.__('Login Details', 'educare').'</h2>';
-						echo educare_guide_for(__('Please carefully fill login information. If you want to disable login system, just <a href="/wp-admin/admin.php?page=educare-settings&menu=Security" target="_blank">Click here</a>, Then uncheck <b>User Profiles</b> options.', 'educare'));
+						// Add CSS for the login detail card
+						echo '<style>
+						.login-detail-card {
+							background: #fff;
+							border-radius: 8px;
+							box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+							padding: 0;
+							margin: 20px 0;
+							overflow: hidden;
+						}
+						.login-detail-header {
+							background: #2d5016;
+							color: #fff;
+							padding: 15px 20px;
+							margin: 0;
+							border-radius: 8px 8px 0 0;
+							text-align: center;
+							font-size: 18px;
+							font-weight: 600;
+						}
+						.login-detail-body {
+							padding: 20px;
+						}
+						.login-option-group {
+							display: flex;
+							gap: 20px;
+							margin-bottom: 20px;
+							flex-wrap: wrap;
+						}
+						.login-option-item {
+							display: flex;
+							align-items: center;
+							gap: 8px;
+						}
+						.login-option-item input[type="radio"] {
+							margin: 0 !important;
+							cursor: pointer;
+							width: 18px !important;
+							height: 18px !important;
+							opacity: 1 !important;
+							visibility: visible !important;
+							display: inline-block !important;
+							position: relative !important;
+							margin-right: 8px !important;
+							-webkit-appearance: radio !important;
+							-moz-appearance: radio !important;
+							appearance: radio !important;
+							flex-shrink: 0;
+						}
+						.login-option-item label {
+							margin: 0;
+							cursor: pointer;
+							font-weight: 600;
+							user-select: none;
+						}
+						.login-option-item input[type="radio"]:checked + label[for*="disallow"] {
+							color: #666;
+						}
+						.login-option-item input[type="radio"]:checked + label[for*="existing"] {
+							color: #2d5016;
+						}
+						.login-option-item input[type="radio"]:checked + label[for*="new"] {
+							color: #d63638;
+						}
+						.login-fields-section {
+							margin-top: 20px;
+						}
+						.login-fields-section p {
+							margin: 10px 0 5px 0;
+							font-weight: 600;
+						}
+						.login-fields-section p .required {
+							color: #d63638;
+						}
+						.login-fields-section input[type="text"],
+						.login-fields-section input[type="email"],
+						.login-fields-section input[type="password"] {
+							width: 100%;
+							padding: 10px;
+							border: 1px solid #ddd;
+							border-radius: 4px;
+							margin-bottom: 15px;
+						}
+						</style>';
+
+						echo '<div class="login-detail-card">';
+						echo '<div class="login-detail-header">'.__('Login Detail', 'educare').'</div>';
+						echo '<div class="login-detail-body">';
+						
+						// Radio buttons for login options
+						echo '<div class="login-option-group">';
+						
+						// Disallow Login option
+						echo '<div class="login-option-item">';
+						echo '<input type="radio" id="login_option_disallow" name="default[login_option]" value="disallow" '.checked($login_option, 'disallow', false).'>';
+						echo '<label for="login_option_disallow" style="color: #666;">'.__('Disallow Login?', 'educare').'</label>';
+						echo '</div>';
+						
+						// Existing User option
+						echo '<div class="login-option-item">';
+						echo '<input type="radio" id="login_option_existing" name="default[login_option]" value="existing" '.checked($login_option, 'existing', false).'>';
+						echo '<label for="login_option_existing" style="color: #2d5016;">'.__('Existing User?', 'educare').'</label>';
+						echo '</div>';
+						
+						// New User option
+						echo '<div class="login-option-item">';
+						echo '<input type="radio" id="login_option_new" name="default[login_option]" value="new" '.checked($login_option, 'new', false).'>';
+						echo '<label for="login_option_new" style="color: #d63638;">'.__('New User?', 'educare').'</label>';
+						echo '</div>';
+						
+						echo '</div>'; // End login-option-group
+						
+						// Hidden field to preserve user_id when editing
+						if ($is_editing && !empty($existing_user_id)) {
+							echo '<input type="hidden" name="default[user_id]" value="'.esc_attr($existing_user_id).'">';
+						}
+						
+						// Fields section - will be shown/hidden by JavaScript
+						echo '<div class="login-fields-section" id="login_fields_section">';
+						
+						// Existing User fields
+						echo '<div id="existing_user_fields" style="display: none;">';
+						echo '<p><span class="required">*</span> '.__('Existing Username:', 'educare').'</p>';
+						echo '<input type="text" name="default[existing_username]" id="existing_username" value="'.esc_attr( $user_login ).'" placeholder="'.__('Enter existing username', 'educare').'">';
+						
+						// Password update section for existing users when editing
+						if ($is_editing && !empty($existing_user_id)) {
+							echo '<div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #ddd;" class="password-update-section">';
+							echo '<p>'.__('Update Password:', 'educare').' <small>'.__('(Leave blank to keep current password)', 'educare').'</small></p>';
+							echo '<input class="user_pass" type="password" name="default[user_pass]" id="existing_user_pass" value="" placeholder="'.__('Enter new password', 'educare').'" disabled>';
+							echo '
+							<span class="button updatePasswordBtn" style="display: inline-block;">'.__('Update', 'educare').'</span>
+							<span class="button showHideBtn" style="display: none;">'.__('Show', 'educare').'</span>
+							<span class="button cancelBtn" style="display: none;">'.__('Cancel', 'educare').'</span>
+							';
+							echo '</div>';
+						}
+						echo '</div>';
+						
+						// New User fields
+						echo '<div id="new_user_fields" style="display: none;">';
 						// Username
-						echo '<p>'.__('Username', 'educare').'</p>';
-						echo '<input type="text" name="default[user_login]" value="'.esc_attr( $user_login ).'" placeholder="Enter Username">';
-						// Emanil
-						echo '<p>'.__('Email', 'educare').'</p>';
-						echo '<input type="email" name="default[user_email]" value="'.esc_attr( $user_email ).'" placeholder="Enter Email">';
+						echo '<p><span class="required">*</span> '.__('Username:', 'educare').'</p>';
+						echo '<input type="text" name="default[user_login]" id="new_user_login" value="'.esc_attr( $user_login ).'" placeholder="'.__('Enter username', 'educare').'">';
+						// Email
+						echo '<p><span class="required">*</span> '.__('Login Email:', 'educare').'</p>';
+						echo '<input type="email" name="default[user_email]" id="new_user_email" value="'.esc_attr( $user_email ).'" placeholder="'.__('Enter login email', 'educare').'">';
 						// Password
-						echo '<p>'.__('Password', 'educare').'</p>';
-						echo '<input class="user_pass" type="password" name="default[user_pass]" value="'.esc_attr( $user_pass ).'" placeholder="'.esc_attr( $placegolder ).'" '.esc_attr( $disabled ).'>';
-
-
+						echo '<p><span class="required">*</span> '.__('Password:', 'educare').'</p>';
+						echo '<input class="user_pass" type="password" name="default[user_pass]" id="new_user_pass" value="'.esc_attr( $user_pass ).'" placeholder="'.esc_attr( $placegolder ).'" '.esc_attr( $disabled ).'>';
+						
 						echo '
 						<span class="button updatePasswordBtn" style="display: none;">'.__('Update', 'educare').'</span>
 						<span class="button showHideBtn">'.__('Show', 'educare').'</span>
 						<span class="button cancelBtn" style="display: none;">'.__('Cancel', 'educare').'</span>
 						';
-
 						echo '</div>';
+						
+						echo '</div>'; // End login-fields-section
+						
+						echo '</div>'; // End login-detail-body
+						echo '</div>'; // End login-detail-card
+						
+						// JavaScript to handle show/hide of fields
+						echo '<script>
+						jQuery(document).ready(function($) {
+							function toggleLoginFields() {
+								var selectedOption = $("input[name=\'default[login_option]\']:checked").val();
+								var existingFields = $("#existing_user_fields");
+								var newUserFields = $("#new_user_fields");
+								var fieldsSection = $("#login_fields_section");
+								var isEditing = '.($is_editing ? 'true' : 'false').';
+								
+								if (selectedOption === "disallow") {
+									fieldsSection.hide();
+									existingFields.hide();
+									newUserFields.hide();
+								} else if (selectedOption === "existing") {
+									fieldsSection.show();
+									existingFields.show();
+									newUserFields.hide();
+									// Clear new user fields
+									$("#new_user_login, #new_user_email, #new_user_pass").val("");
+									// If editing, ensure password update section is visible
+									if (isEditing && $("#existing_user_pass").length) {
+										$("#existing_user_pass").closest("div").show();
+									}
+								} else if (selectedOption === "new") {
+									fieldsSection.show();
+									existingFields.hide();
+									newUserFields.show();
+									// Clear existing username field
+									$("#existing_username").val("");
+								}
+							}
+							
+							// Initial state
+							toggleLoginFields();
+							
+							// Handle radio button changes
+							$("input[name=\'default[login_option]\']").on("change", function() {
+								toggleLoginFields();
+							});
+						});
+						</script>';
+
+						echo '</div>'; // End pass-control
 					}
 				}
 
 				// Protected Results
 				if ($roles == 'students') {
-					if (key_exists('user_pin', $requred_title)) {
+					// Guard against undefined $requred_title when details section is restricted
+					if (!isset($requred_title) || !is_array($requred_title)) {
+						$requred_title = array();
+					}
+					if (isset($requred_title['user_pin'])) {
 						echo '<div class="pass-control">';
 						echo '<h2>'.__('Protected Results', 'educare').'</h2>';
 						echo educare_guide_for(__('Secure results with password or pin code', 'educare'));
@@ -1969,66 +3291,133 @@ function educare_get_forms($roles = 'results') {
 				</div>
 				<?php
 
-				// Extra fields
-				echo '<h2>'.__('Others Info', 'educare').'</h2>';
-				echo educare_guide_for('add_extra_field');
-				educare_get_extra_field($roles);
+				// Others Info section - Restricted access based on user role
+				// Use the same class variable for consistency
+				// Check if user is super admin or has specific edit permissions for this class
+				$can_edit_others = current_user_can('manage_options') || 
+								  (educare_is_principal() && $roles === 'results') ||
+								  (current_user_can('edit_educare_results') && educare_can_edit_master_mistress_remarks_for_class($current_class)) ||
+								  current_user_can('add_educare_students');
+				
+				if ($can_edit_others) {
+					echo '<h2>'.__('Others Info', 'educare').'</h2>';
+					echo educare_guide_for('add_extra_field');
 
-				// Rattings sections begins
+					$dob_value = '';
+					if (isset($_POST['Details']['Date_of_Birth'])) {
+						$dob_value = sanitize_text_field($_POST['Details']['Date_of_Birth']);
+					} elseif (isset($_POST['default']['Date_of_Birth'])) {
+						$dob_value = sanitize_text_field($_POST['default']['Date_of_Birth']);
+					}
+					if (function_exists('educare_normalize_date_for_input')) {
+						$dob_value = educare_normalize_date_for_input($dob_value);
+					}
+
+					$days_opened_value = isset($_POST['Others']['Days_School_Opened']) ? sanitize_text_field($_POST['Others']['Days_School_Opened']) : '';
+					$days_present_value = isset($_POST['Others']['Days_Present']) ? sanitize_text_field($_POST['Others']['Days_Present']) : '';
+					$resumption_date_value = isset($_POST['Others']['Resumption_Date']) ? sanitize_text_field($_POST['Others']['Resumption_Date']) : '';
+					if (function_exists('educare_normalize_date_for_input')) {
+						$resumption_date_value = educare_normalize_date_for_input($resumption_date_value);
+					}
+
+					echo '<div class="select" style="gap:12px;align-items:flex-end;">';
+					echo '<div><p>' . esc_html__('Date of Birth', 'educare') . ':</p><input type="date" name="Details[Date_of_Birth]" value="' . esc_attr($dob_value) . '" placeholder="' . esc_attr__('YYYY-MM-DD', 'educare') . '" style="width:180px;"></div>';
+					echo '<div><p>' . esc_html__('Number of Days Sch. Opened', 'educare') . ':</p><input type="number" min="0" step="1" name="Others[Days_School_Opened]" value="' . esc_attr($days_opened_value) . '" style="width:130px;"></div>';
+					echo '<div><p>' . esc_html__('Number of Days Present', 'educare') . ':</p><input type="number" min="0" step="1" name="Others[Days_Present]" value="' . esc_attr($days_present_value) . '" style="width:130px;"></div>';
+					echo '<div><p>' . esc_html__('Resumption Date', 'educare') . ':</p><input type="date" name="Others[Resumption_Date]" value="' . esc_attr($resumption_date_value) . '" placeholder="' . esc_attr__('YYYY-MM-DD', 'educare') . '" style="width:180px;"></div>';
+					echo '</div>';
+
+					educare_get_extra_field($roles);
+				} else {
+					// Show restricted access message for Others Info
+					echo '<div class="notice notice-warning" style="margin: 10px 0; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 4px;">';
+					echo '<strong>'.__('Others Info Access Restricted:', 'educare').'</strong> ';
+					echo __('You cannot modify additional information fields. Contact your administrator for edit permissions.', 'educare');
+					echo '</div>';
+				}
+
+				// Ratings section - Restricted access based on user role
 				if ($roles == 'results' && educare_check_status('rattings_system') == 'checked') {
-					echo '<h3 class="center">'.__('Rattings', 'educare').'</h3>';
+					// Use the same class variable for consistency
+					// Check if user is super admin or has specific edit permissions for this class
+					$can_edit_rattings = current_user_can('manage_options') || 
+										(educare_is_principal() && $roles === 'results') ||
+										(current_user_can('edit_educare_results') && educare_can_edit_master_mistress_remarks_for_class($current_class));
+					
+					$others_ratings_key = function_exists( 'educare_others_ratings_key' ) ? educare_others_ratings_key() : 'Ratings';
 
-					echo educare_guide_for(
-						sprintf(
-							__(
-								"You can <a href='%s' target='_blank'>Add More Rating Fields</a> from Educare management menu. Also, you can <a href='%s' target='_blank'>Disable Ratings System</a> from Educare settings.",
-								'educare'
-							),
-							esc_url('/wp-admin/admin.php?page=educare-management&Rattings'),
-							esc_url('/wp-admin/admin.php?page=educare-settings&menu=Results_System')
-						)
-					);
+					if ($can_edit_rattings) {
+						echo '<h3 class="center">'.__('Ratings', 'educare').'</h3>';
 
-					$Rattings = educare_check_settings('Rattings');
+						echo educare_guide_for(
+							sprintf(
+								__(
+									"You can <a href='%s' target='_blank'>Add more rating fields</a> from the Educare management menu. You can also <a href='%s' target='_blank'>disable the ratings system</a> in Educare settings.",
+									'educare'
+								),
+								esc_url('/wp-admin/admin.php?page=educare-management&Rattings'),
+								esc_url('/wp-admin/admin.php?page=educare-settings&menu=Results_System')
+							)
+						);
 
-					if ($Rattings) {
-						foreach ($Rattings as $term => $remarks) {
-							if ($remarks) {
-								echo '<div claa="table_container">
-								<table class="grade_sheet list"> 
+						$rattings_mode = function_exists( 'educare_get_rattings_display_mode' ) ? educare_get_rattings_display_mode() : 'default';
+
+						if ( 'skill_score' === $rattings_mode && function_exists( 'educare_render_skill_rattings_admin_tables' ) ) {
+							educare_render_skill_rattings_admin_tables( $args['form_id'] );
+						} elseif ( function_exists( 'educare_get_skill_rattings_schema' ) ) {
+							$ratings_schema_form = educare_get_skill_rattings_schema();
+							foreach ( $ratings_schema_form as $gkey_form => $group_form ) {
+								$items_form = isset( $group_form['items'] ) ? $group_form['items'] : array();
+								$title_form = isset( $group_form['title'] ) ? $group_form['title'] : $gkey_form;
+								if ( ! $items_form ) {
+									continue;
+								}
+								echo '<div class="table_container rattings-table-wrapper">
+								<table class="grade_sheet list rattings-table">
 								<thead>
 									<tr>
 										<th>'.__('No.', 'educare').'</th>
-										<th>'.esc_html__($term, 'educare').'</th>
-										<th class="rattings-status">'.__('Rattings', 'educare').'</th>
+										<th>'.esc_html( $title_form ).'</th>
+										<th class="rattings-status">'.__('Rating', 'educare').'</th>
 									</tr>
 								</thead>
 								<tbody>
 								';
 								$no = 1;
-								foreach ($remarks as $remarks_field) {
-									if (isset($_POST['Others']['Rattings'][$term][$remarks_field])) {
-										$value = $_POST['Others']['Rattings'][$term][$remarks_field];
-									} else {
-										$value = '';
-									}
-
+								foreach ( $items_form as $ikey_form => $ilabel_form ) {
+									$value = function_exists( 'educare_ratings_cell_post_value' )
+										? educare_ratings_cell_post_value( $gkey_form, $ikey_form, $title_form, $ilabel_form )
+										: '';
 									echo '<tr>
-										<td>'.esc_html($no++).'</td>
-										<td>'.esc_html__($remarks_field, 'educare').'</td>
-										<td><input type="text" value="'.esc_attr($value).'" name="Others[Rattings]['.esc_attr($term).']['.esc_attr($remarks_field).']" step="any"></td>
+										<td>'.esc_html( (string) $no++ ).'</td>
+										<td>'.esc_html( $ilabel_form ).'</td>
+										<td><input type="text" value="'.esc_attr( $value ).'" name="Others['.esc_attr( $others_ratings_key ).']['.esc_attr( $gkey_form ).']['.esc_attr( $ikey_form ).']" step="any"></td>
 									</tr>';
 								}
-
 								echo '</tbody></table></div><br>';
-								
 							}
 						}
+					} else {
+						// Show restricted access message for ratings
+						echo '<h3 class="center">'.__('Ratings', 'educare').'</h3>';
+						echo '<div class="notice notice-warning" style="margin: 10px 0; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 4px;">';
+						echo '<strong>'.__('Ratings access restricted:', 'educare').'</strong> ';
+						echo __('You cannot modify student ratings. Contact your administrator for edit permissions.', 'educare');
+						echo '</div>';
 					}
 				}
 
-				// Remarks sections begins
+				// Remarks sections begins - Restricted access based on user role
 				if ($roles == 'results' && educare_check_status('remarks') == 'checked') {
+					// Use the same class variable for consistency
+					// Check if user is super admin or has specific edit permissions for this class
+					$can_edit_remarks = current_user_can('manage_options') || 
+									   (educare_is_principal() && $roles === 'results') ||
+									   (current_user_can('edit_educare_results') && educare_can_edit_master_mistress_remarks_for_class($current_class)) ||
+									   educare_can_access_principal_fields() || 
+									   educare_can_access_master_mistress_fields();
+					
+					if ($can_edit_remarks) {
 					$remarks = array (
 						'teacher' => [
 							'comments' => '',
@@ -2041,12 +3430,22 @@ function educare_get_forms($roles = 'results') {
 							'name' => '',
 							'date' => '',
 							'signature' => '',
+						],
+						'master_mistress' => [
+							'comments' => '',
+							'name' => '',
+							'date' => '',
+							'signature' => '',
 						]
 					);
 
 					if (isset($_POST['Others']['remarks'])) {
-						$remarks = $_POST['Others']['remarks'];
-
+						$post_remarks = $_POST['Others']['remarks'];
+						// Merge POST data with default structure to ensure all keys exist
+						// Check if post_remarks is an array before merging
+						if (is_array($post_remarks)) {
+							$remarks = array_merge($remarks, $post_remarks);
+						}
 					}
 
 					// Remarks sections
@@ -2062,53 +3461,174 @@ function educare_get_forms($roles = 'results') {
 						)
 					);
 
-					// Master/Mistress Remarks
-					echo '<p>'.__('Master/Mistress Remarks', 'educare').':</p>';
-					echo '<input type="text" name="Others[remarks][teacher][comments]" value="'.esc_attr($remarks['teacher']['comments']).'" placeholder="'.__('Comments', 'educare').'">';
-					// Master/Mistress name
-					echo '<input type="text" name="Others[remarks][teacher][name]" value="'.esc_attr($remarks['teacher']['name']).'" placeholder="'.__('Master/Mistress Name', 'educare').'">';
-					// remarks date
-					echo '<input type="date" name="Others[remarks][teacher][date]" value="'.esc_attr($remarks['teacher']['date']).'" placeholder="'.__('Date', 'educare').'">';
-					// signature
-					echo '<div class="getAttachment">
-					<p>'.__('Signature', 'educare').':';
-					echo '<div class="attachmentPreview"><div class="attachmentImg">';
 
-					$signature = educare_get_attachment($remarks['teacher']['signature'], true);
 
+					// Principal remarks with enhanced security
+					echo '<div class="educare-remarks-section principal-section">';
+					echo '<h3>'.__("Principal's Remarks", "educare").'</h3>';
+					
+					// Check if global remarks are enabled
+					$global_remarks = get_option('educare_global_principal_remarks', array());
+					$global_enabled = !empty($global_remarks) && $global_remarks['enabled'] === 'yes';
+					
+					if ($global_enabled) {
+						echo '<div class="global-remarks-notice" style="background: #d4edda; border: 1px solid #c3e6cb; padding: 10px; margin-bottom: 15px; border-radius: 4px; color: #155724;">';
+						echo '<strong>'.__('🌍 Global Principal Remarks Enabled:', 'educare').'</strong> ';
+						echo __('Automatic principal remarks will be applied to all published results based on student performance. Individual remarks below will be overridden.', 'educare');
+						echo '<br><small>'.__('Configure global remarks in Educare → Principal Setup → Global Principal Remarks Setup', 'educare').'</small>';
+						echo '</div>';
+					}
+					
+                    // Principal remarks should only be editable by users with principal role or super admin
+                    $can_edit_principal = educare_can_access_principal_fields() || current_user_can('manage_options');
+                    $principal_disabled = !$can_edit_principal ? 'readonly style="background-color: #f9f9f9; cursor: not-allowed;" disabled' : '';
+                    $principal_class = !$can_edit_principal ? 'disabled-field' : '';
+					
+					echo '<div class="remarks-field '.$principal_class.'">';
+					echo '<label>'.__('Principal Comments', 'educare').':</label>';
+					echo '<input type="text" name="Others[remarks][principal][comments]" value="'.esc_attr(isset($remarks['principal']['comments']) ? $remarks['principal']['comments'] : '').'" placeholder="'.__('Principal Comments', 'educare').'" '.$principal_disabled.'>';
+					echo '</div>';
+					
+					echo '<div class="remarks-field '.$principal_class.'">';
+					echo '<label>'.__('Principal Name', 'educare').':</label>';
+					echo '<input type="text" name="Others[remarks][principal][name]" value="'.esc_attr(isset($remarks['principal']['name']) ? $remarks['principal']['name'] : '').'" placeholder="'.__('Name of Principal', 'educare').'" '.$principal_disabled.'>';
+					echo '</div>';
+					
+					echo '<div class="remarks-field '.$principal_class.'">';
+					echo '<label>'.__('Date', 'educare').':</label>';
+					echo '<input type="date" name="Others[remarks][principal][date]" value="'.esc_attr(isset($remarks['principal']['date']) ? $remarks['principal']['date'] : '').'" placeholder="'.__('Date', 'educare').'" '.$principal_disabled.'>';
+					echo '</div>';
+					
+					// Secure signature upload for principal
+					echo '<div class="educare-secure-signature '.$principal_class.'" data-signature-type="principal">';
+					echo '<label>'.__('Principal Signature', 'educare').':</label>';
+					echo '<div class="signature-preview">';
+
+					$signature = educare_get_attachment(isset($remarks['principal']['signature']) ? $remarks['principal']['signature'] : '', true);
 					if ($signature) {
-						echo '<img src="'.esc_url( educare_get_attachment($remarks['teacher']['signature'], true) ).'">';
+						echo '<img src="'.esc_url($signature).'" alt="Principal Signature" style="max-width: 150px; max-height: 75px; border: 1px solid #ddd;">';
 					}
 
-					echo '</div></div>
-					<input type="hidden" name="Others[remarks][teacher][signature]" value="'.esc_attr($remarks['teacher']['signature']).'">
-					<span class="button attachmentInput">'.__('Select Signature', 'educare').'</span>
-					<span class="button attachmentRemove">'.__('Remove', 'educare').'</span>
-					</p></div>';
+					echo '</div>';
+					echo '<input type="hidden" name="Others[remarks][principal][signature]" value="'.esc_attr(isset($remarks['principal']['signature']) ? $remarks['principal']['signature'] : '').'" class="signature-input">';
+					
+                    if ($can_edit_principal) {
+						echo '<div class="signature-controls">';
+						echo '<button type="button" class="button educare-secure-signature-btn">'.__('Upload Principal Signature', 'educare').'</button>';
+						echo '<button type="button" class="button educare-signature-remove">'.__('Remove', 'educare').'</button>';
+						echo '</div>';
+					} else {
+                        echo '<p class="signature-disabled" style="color: #666; font-style: italic;">'.__('Principal signature can only be uploaded by users with Principal role.', 'educare').'</p>';
+					}
+					
+					echo '</div>';
+					echo '</div>';
+				}
+				
+				// Master/Mistress remarks with enhanced security
+				echo '<div class="educare-remarks-section master-mistress-section">';
+				echo '<h3>'.__("Master/Mistress's Remarks", "educare").'</h3>';
+					
+					// Check if global master/mistress remarks are enabled
+					$global_master_mistress_remarks = get_option('educare_global_master_mistress_remarks', array());
+					$global_master_mistress_enabled = !empty($global_master_mistress_remarks) && $global_master_mistress_remarks['enabled'] === 'yes';
+					
+					if ($global_master_mistress_enabled) {
+						echo '<div class="global-remarks-notice" style="background: #d4edda; border: 1px solid #c3e6cb; padding: 10px; margin-bottom: 15px; border-radius: 4px; color: #155724;">';
+						echo '<strong>'.__('🌍 Global Master/Mistress Remarks Enabled:', 'educare').'</strong> ';
+						echo __('Automatic master/mistress remarks will be applied to all published results based on student performance. Individual remarks below will be overridden.', 'educare');
+						echo '<br><small>'.__('Configure global remarks in Educare → Masters/Mistresss Setup → Global Master/Mistress Remarks Setup', 'educare').'</small>';
+						echo '</div>';
+					}
+					
+                    // Master/Mistress remarks can be edited by users with edit results permission AND assigned to this class
+                    $can_edit_results = current_user_can('edit_educare_results') || current_user_can('manage_options');
+                    
+                    // Check if user can edit Master/Mistress remarks for this specific class
+                    $can_edit_master_mistress = false;
+                    if ($can_edit_results) {
+                        // Get the class from POST data if available
+                        $current_class = '';
+                        if (isset($_POST['Class']) && !empty($_POST['Class'])) {
+                            $current_class = sanitize_text_field($_POST['Class']);
+                        } elseif (isset($_POST['default']['Class']) && !empty($_POST['default']['Class'])) {
+                            $current_class = sanitize_text_field($_POST['default']['Class']);
+                        }
+                        
+                        if (!empty($current_class)) {
+                            $can_edit_master_mistress = educare_can_edit_master_mistress_remarks_for_class($current_class);
+                        } else {
+                            // If no class is specified, only allow administrators
+                            $can_edit_master_mistress = current_user_can('manage_options');
+                        }
+                    }
+                    
+                    $master_mistress_disabled = !$can_edit_master_mistress ? 'readonly style="background-color: #f9f9f9; cursor: not-allowed;" disabled' : '';
+                    $master_mistress_class = !$can_edit_master_mistress ? 'disabled-field' : '';
+                    
+                    // Show access control notice for non-administrators
+                    if (!$can_edit_master_mistress && educare_can_access_master_mistress_fields() && !current_user_can('manage_options')) {
+                        echo '<div class="notice notice-warning" style="background: #fff3cd; border: 1px solid #ffeaa7; padding: 10px; margin-bottom: 15px; border-radius: 4px; color: #856404;">';
+                        echo '<strong>'.__('⚠️ Access Restricted:', 'educare').'</strong> ';
+                        if (!empty($current_class)) {
+                            echo sprintf(__('You can only edit Master/Mistress remarks for classes you are assigned to. You are not assigned to class "%s".', 'educare'), esc_html($current_class));
+                        } else {
+                            echo __('You can only edit Master/Mistress remarks for classes you are assigned to.', 'educare');
+                        }
+                        echo '<br><small>'.__('Contact an administrator to assign you to the appropriate class.', 'educare').'</small>';
+                        echo '</div>';
+                    }
+					
+					echo '<div class="remarks-field '.$master_mistress_class.'">';
+					echo '<label>'.__('Master/Mistress Comments', 'educare').':</label>';
+					echo '<input type="text" name="Others[remarks][master_mistress][comments]" value="'.esc_attr(isset($remarks['master_mistress']['comments']) ? $remarks['master_mistress']['comments'] : '').'" placeholder="'.__('Master/Mistress Comments', 'educare').'" '.$master_mistress_disabled.'>';
+					echo '</div>';
+					
+					echo '<div class="remarks-field '.$master_mistress_class.'">';
+					echo '<label>'.__('Master/Mistress Name', 'educare').':</label>';
+					echo '<input type="text" name="Others[remarks][master_mistress][name]" value="'.esc_attr(isset($remarks['master_mistress']['name']) ? $remarks['master_mistress']['name'] : '').'" placeholder="'.__('Name of Master/Mistress', 'educare').'" '.$master_mistress_disabled.'>';
+					echo '</div>';
+					
+					echo '<div class="remarks-field '.$master_mistress_class.'">';
+					echo '<label>'.__('Date', 'educare').':</label>';
+					echo '<input type="date" name="Others[remarks][master_mistress][date]" value="'.esc_attr(isset($remarks['master_mistress']['date']) ? $remarks['master_mistress']['date'] : '').'" placeholder="'.__('Date', 'educare').'" '.$master_mistress_disabled.'>';
+					echo '</div>';
+					
+					// Secure signature upload for master/mistress
+					echo '<div class="educare-secure-signature '.$master_mistress_class.'" data-signature-type="master_mistress">';
+					echo '<label>'.__('Master/Mistress Signature', 'educare').':</label>';
+					echo '<div class="signature-preview">';
 
-					// principal remarks
-					echo '<p>'.__("Principal's Remarks", "educare").':</p>';
-					echo '<input type="text" name="Others[remarks][principal][comments]" value="'.esc_attr($remarks['principal']['comments']).'" placeholder="'.__('Comments', 'educare').'">';
-					// Principal name
-					echo '<input type="text" name="Others[remarks][principal][name]" value="'.esc_attr($remarks['principal']['name']).'" placeholder="'.__('Name of Principal', 'educare').'">';
-					// remarks date
-					echo '<input type="date" name="Others[remarks][principal][date]" value="'.esc_attr($remarks['principal']['date']).'" placeholder="'.__('Date', 'educare').'">';
-					// signature
-					echo '<div class="getAttachment">
-					<p>Signature:';
-					echo '<div class="attachmentPreview"><div class="attachmentImg">';
-
-					$signature = educare_get_attachment($remarks['principal']['signature'], true);
-
+					$signature = educare_get_attachment(isset($remarks['master_mistress']['signature']) ? $remarks['master_mistress']['signature'] : '', true);
 					if ($signature) {
-						echo '<img src="'.esc_url( educare_get_attachment($remarks['principal']['signature'], true) ).'">';
+						echo '<img src="'.esc_url($signature).'" alt="Master/Mistress Signature" style="max-width: 150px; max-height: 75px; border: 1px solid #ddd;">';
 					}
 
-					echo '</div></div>
-					<input type="hidden" name="Others[remarks][principal][signature]" value="'.esc_attr($remarks['principal']['signature']).'">
-					<span class="button attachmentInput">'.__('Select Signature', 'educare').'</span>
-					<span class="button attachmentRemove">'.__('Remove', 'educare').'</span>
-					</p></div>';
+					echo '</div>';
+					echo '<input type="hidden" name="Others[remarks][master_mistress][signature]" value="'.esc_attr(isset($remarks['master_mistress']['signature']) ? $remarks['master_mistress']['signature'] : '').'" class="signature-input">';
+					
+                    if ($can_edit_master_mistress) {
+						echo '<div class="signature-controls">';
+						echo '<button type="button" class="button educare-secure-signature-btn">'.__('Upload Master/Mistress Signature', 'educare').'</button>';
+						echo '<button type="button" class="button educare-signature-remove">'.__('Remove', 'educare').'</button>';
+						echo '</div>';
+					} else {
+                        if (educare_can_access_master_mistress_fields() && !current_user_can('manage_options')) {
+                            echo '<p class="signature-disabled" style="color: #666; font-style: italic;">'.__('You can only upload signatures for classes you are assigned to.', 'educare').'</p>';
+                        } else {
+                            echo '<p class="signature-disabled" style="color: #666; font-style: italic;">'.__('You need edit results permission to upload signature.', 'educare').'</p>';
+                        }
+					}
+					
+					echo '</div>';
+					echo '</div>';
+				} else {
+					// Show restricted access message for Remarks section
+					echo '<h2>'.__('Remarks', 'educare').'</h2>';
+					echo '<div class="notice notice-warning" style="margin: 10px 0; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 4px;">';
+					echo '<strong>'.__('Remarks Access Restricted:', 'educare').'</strong> ';
+					echo __('You cannot modify remarks. Contact your administrator for edit permissions.', 'educare');
+					echo '</div>';
 				}
 				
 				if ($roles == 'students' or $roles == 'results') {
@@ -2120,20 +3640,125 @@ function educare_get_forms($roles = 'results') {
 				} 
 				
 				else {
-					// teachers class and subject fields
-					// do somethink!
+					// Teachers: class-based subject assignment
 					echo '<p>'.__('Select Subject', 'educare').':</p>';
 					echo educare_guide_for(__('You can select multiple subject by pressing <code>Ctrl + Subject</code>.', 'educare'));
-					
-					// keep all selected
-					// $all_selected = '';
-					// if (in_array('all', $_POST['Subject'][0]['all'])) {
-					// 	$all_selected = 'all';
-					// }
-					
-					echo '<select name="Subject[0][all][]" multiple>';
-					// echo '<option value="all" '.esc_attr( selected( $all_selected, 'all', false ) ).'>'.__('All', 'educare').'</option>';
-					echo educare_get_all_subject(true);
+
+					// Get existing teacher subjects if editing (flattened list)
+					$selected_subjects = array();
+					if (isset($_POST['default']['id']) && !empty($_POST['default']['id'])) {
+						$teacher_id = sanitize_text_field($_POST['default']['id']);
+						$teacher_data = educare_get_users_data($teacher_id, 'teachers');
+						if ($teacher_data && !empty($teacher_data->Subject)) {
+							$teacher_subjects = json_decode($teacher_data->Subject, true);
+							if (is_array($teacher_subjects)) {
+								// If stored as "all" => [subjects]
+								if (isset($teacher_subjects['all']) && is_array($teacher_subjects['all'])) {
+									$selected_subjects = $teacher_subjects['all'];
+								} else {
+									// If stored per class => [ 'Class Name' => [subjects...] ]
+									foreach ($teacher_subjects as $key => $value) {
+										if (is_array($value)) {
+											$selected_subjects = array_merge($selected_subjects, $value);
+										} else {
+											$selected_subjects[] = $value;
+										}
+									}
+									$selected_subjects = array_unique($selected_subjects);
+								}
+							}
+						}
+					} elseif (isset($_POST['Subject'][0]['all']) && is_array($_POST['Subject'][0]['all'])) {
+						$selected_subjects = $_POST['Subject'][0]['all'];
+					}
+
+					// Determine current class from form (if available) to use as default filter
+					$current_teacher_class = '';
+					if (isset($_POST['default']['Class']) && !empty($_POST['default']['Class'])) {
+						$current_teacher_class = sanitize_text_field($_POST['default']['Class']);
+					} elseif (isset($_POST['Class']) && !empty($_POST['Class'])) {
+						$current_teacher_class = sanitize_text_field($_POST['Class']);
+					}
+
+					// Get all classes and class-wise subjects from settings
+					$classes = educare_get_data('Class');
+					$class_subject_map = array();
+					$all_subject_entries = array();
+
+					if ($classes && is_array($classes)) {
+						foreach ($classes as $class_name) {
+							$class_subjects = educare_get_data('Class', $class_name);
+							if ($class_subjects && is_array($class_subjects)) {
+								$class_subject_map[$class_name] = $class_subjects;
+								foreach ($class_subjects as $sub_name) {
+									$all_subject_entries[] = array(
+										'class'   => $class_name,
+										'subject' => $sub_name
+									);
+								}
+							}
+						}
+					}
+
+					// Fallback: if no class-wise subjects found, keep backward-compatible behaviour
+					if (empty($all_subject_entries)) {
+						$subjects = educare_get_all_subject(false);
+						if ($subjects && is_array($subjects)) {
+							foreach ($subjects as $sub_name) {
+								$all_subject_entries[] = array(
+									'class'   => '',
+									'subject' => $sub_name
+								);
+							}
+						}
+					}
+
+					// Class filter dropdown
+					echo '<p style="margin-top:10px;">'.__('Filter by Class', 'educare').':</p>';
+					echo '<select id="teacher-subject-class-filter" class="regular-text" style="max-width: 260px;">';
+					echo '<option value="">' . __('All Classes', 'educare') . '</option>';
+					if (!empty($class_subject_map)) {
+						foreach ($class_subject_map as $class_name => $_subjects) {
+							echo '<option value="' . esc_attr($class_name) . '" ' . selected($current_teacher_class, $class_name, false) . '>' . esc_html($class_name) . '</option>';
+						}
+					}
+					echo '</select>';
+
+					// Subjects multiselect
+					echo '<p style="margin-top:10px;">'.__('Assign Subjects', 'educare').':</p>';
+					echo '<select name="Subject[0][all][]" id="teacher-subjects-select" multiple class="validate-subject-type" style="min-height: 220px; width: 100%;">';
+
+					if (!empty($all_subject_entries)) {
+						// Sort entries by class then subject
+						usort($all_subject_entries, function($a, $b) {
+							$ca = strtolower($a['class']);
+							$cb = strtolower($b['class']);
+							if ($ca === $cb) {
+								return strcasecmp($a['subject'], $b['subject']);
+							}
+							return $ca <=> $cb;
+						});
+
+						foreach ($all_subject_entries as $entry) {
+							$subject_name = $entry['subject'];
+							if (empty($subject_name)) {
+								continue;
+							}
+							$subject_class = $entry['class'];
+							$is_selected   = in_array($subject_name, $selected_subjects, true);
+
+							$label = $subject_name;
+							// If subject names themselves don't contain class info, prefix for clarity
+							if (!empty($subject_class) && strpos($subject_name, $subject_class) !== 0) {
+								$label = $subject_class . ' — ' . $subject_name;
+							}
+
+							echo '<option value="' . esc_attr($subject_name) . '" data-class="' . esc_attr($subject_class) . '" ' . selected($is_selected, true, false) . '>' . esc_html($label) . '</option>';
+						}
+					} else {
+						echo '<option value="">' . __('No subjects found. Please add subjects in Management → Subject first.', 'educare') . '</option>';
+					}
+
 					echo '</select>';
 
 				
@@ -2167,13 +3792,73 @@ function educare_get_forms($roles = 'results') {
 
 				echo '<br>';
 				echo '<div class="select">';
-				if ($submit == 'Update') {
-					echo '<button type="submit" name="crud" class="educare_button crud-forms"><i class="dashicons dashicons-update"></i> '.esc_html__($submit, 'educare').'</button>';
-				} else {
-					echo '<button type="submit" name="crud" class="educare_button crud-forms"><i class="dashicons dashicons-plus-alt"></i> '.esc_html__($submit, 'educare').'</button>';
+				
+				// Hide Add/Update buttons for restricted users
+				$can_manage_current_role = false;
+				if ($roles === 'students') {
+					$can_manage_current_role = current_user_can('edit_educare_students') || current_user_can('add_educare_students');
+				} elseif ($roles === 'teachers') {
+					$can_manage_current_role = current_user_can('edit_educare_teachers') || current_user_can('add_educare_teachers');
+				} elseif ($roles === 'results' || $roles === 'marks') {
+					$can_manage_current_role = current_user_can('edit_educare_results') && educare_can_edit_master_mistress_remarks_for_class($current_class);
 				}
 
-				if (isset($_POST['default']['id'])) {
+				if ( ! empty( $args['readonly'] ) ) {
+					if (isset($_POST['default']['id'])) {
+						if ($roles == 'results') {
+							$url = '/'.educare_check_status("results_page");
+						} else {
+							$url = admin_url();
+							$url .= 'admin.php?page=educare-all-'.$roles.'';
+							$url .= '&profiles=' . $id;
+						}
+						echo '<input type="hidden" name="id" value="'.esc_attr( $id ).'">';
+						echo '<button type="submit" name="view" formaction="'.esc_url($url).'" formtarget="_blank" class="educare_button"><i class="dashicons dashicons-visibility"></i> '.__('View Result Card', 'educare').'</button>';
+					}
+				} elseif ($submit == 'Update') {
+					// Only show Update button if user can edit data
+					// Use the same class variable for consistency
+					// Check if user is super admin or has specific edit permissions for this class
+					$can_update_data = current_user_can('manage_options') || 
+									  (educare_is_principal() && $roles === 'results') ||
+									  $can_manage_current_role;
+					
+					if ($can_update_data) {
+						echo '<button type="submit" name="crud" class="educare_button crud-forms"><i class="dashicons dashicons-update"></i> '.esc_html__($submit, 'educare').'</button>';
+					} else {
+						// Check if user is a principal trying to edit results
+						if (educare_is_principal() && $roles === 'results') {
+							echo '<div class="notice notice-info" style="margin: 10px 0; padding: 10px; background: #e7f3ff; border: 1px solid #b3d9ff; border-radius: 4px;">';
+							echo '<strong>'.__('Principal Access:', 'educare').'</strong> ';
+							echo __('As a Principal, you can only add your comments and signature to the Principal Remarks section. You cannot edit other result data.', 'educare');
+							echo '</div>';
+						} else {
+							echo '<div class="notice notice-warning" style="margin: 10px 0; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 4px;">';
+							echo '<strong>'.__('Access Restricted:', 'educare').'</strong> ';
+							echo __('You can view existing records, but cannot edit them. Contact your administrator for edit permissions.', 'educare');
+							echo '</div>';
+						}
+					}
+				} else {
+					// Only show Add button if user can add data
+					// Use the same class variable for consistency
+					// Check if user is super admin or has specific add permissions for this class
+					$can_add_data = current_user_can('manage_options') || 
+								   (educare_is_principal() && $roles === 'results') ||
+								   $can_manage_current_role ||
+								   current_user_can('add_educare_students');
+					
+					if ($can_add_data) {
+						echo '<button type="submit" name="crud" class="educare_button crud-forms"><i class="dashicons dashicons-plus-alt"></i> '.esc_html__($submit, 'educare').'</button>';
+					} else {
+						echo '<div class="notice notice-warning" style="margin: 10px 0; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 4px;">';
+						echo '<strong>'.__('Access Restricted:', 'educare').'</strong> ';
+						echo __('You can view existing records, but cannot add new records. Contact your administrator for add permissions.', 'educare');
+						echo '</div>';
+					}
+				}
+
+				if ( empty( $args['readonly'] ) && isset($_POST['default']['id'])) {
 					if ($roles == 'results') {
 						$url = '/'.educare_check_status("results_page");
 					} else {
@@ -2184,8 +3869,21 @@ function educare_get_forms($roles = 'results') {
 
 					echo '<input type="hidden" name="id" value="'.esc_attr( $id ).'">';
 					echo '<button type="submit" name="view" formaction="'.esc_url($url).'" formtarget="_blank" class="educare_button"><i class="dashicons dashicons-visibility"></i> '.__('View', 'educare').'</button>';
-					echo '<button type="submit" name="delete" class="educare_button crud-forms"><i class="dashicons dashicons-trash"></i> '.__('Delete', 'educare').'</button>';
-					echo '<button type="button" class="educare_button" onclick="location.reload()"><i class="dashicons dashicons-plus-alt"></i> '.__('Add New', 'educare').'</button>';
+					
+					// Hide delete button for restricted users
+					if (educare_can_delete_data()) {
+						echo '<button type="submit" name="delete" class="educare_button crud-forms"><i class="dashicons dashicons-trash"></i> '.__('Delete', 'educare').'</button>';
+					}
+					
+                    // Show Add New if user can add/edit this role data
+                    if (current_user_can('manage_options') || $can_manage_current_role || current_user_can('add_educare_students')) {
+						echo '<button type="button" class="educare_button" onclick="location.reload()"><i class="dashicons dashicons-plus-alt"></i> '.__('Add New', 'educare').'</button>';
+					} else {
+						echo '<div class="notice notice-info" style="margin: 10px 0; padding: 8px; background: #e7f3ff; border: 1px solid #b3d9ff; border-radius: 4px; font-size: 12px;">';
+						echo '<strong>'.__('View Only Mode:', 'educare').'</strong> ';
+						echo __('You are in view-only mode. Contact your administrator for edit/add permissions.', 'educare');
+						echo '</div>';
+					}
 				}
 
 				echo '</div>';
@@ -2195,6 +3893,10 @@ function educare_get_forms($roles = 'results') {
 				echo '<input type="hidden" name="crud_data_nonce" value="'.esc_attr($nonce).'">';
 				$nonce = wp_create_nonce( 'educare_form_nonce' );
 				echo '<input type="hidden" name="nonce" value="'.esc_attr($nonce).'">';
+				
+				// Signature upload nonce for AJAX uploads
+				$signature_nonce = wp_create_nonce( 'educare_signature_upload' );
+				echo '<input type="hidden" id="educare_signature_nonce" name="signature_nonce" value="'.esc_attr($signature_nonce).'">';
 				?>
 				
 			</div>
@@ -2231,6 +3933,3 @@ function educare_position_filtering($array, $order = 'asc') {
 
 	return $array;
 }
-
-
-?>

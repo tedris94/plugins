@@ -1,0 +1,161 @@
+/* WhatsApp Integration Styles */
+
+.whatsapp-settings-section {
+    background: #f9f9f9;
+    padding: 20px;
+    border-radius: 5px;
+    margin-bottom: 20px;
+}
+
+.whatsapp-settings-section h3 {
+    margin-top: 0;
+    color: #25d366;
+}
+
+.single-whatsapp-section,
+.bulk-whatsapp-section {
+    background: #fff;
+    padding: 20px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    margin-bottom: 20px;
+}
+
+.single-whatsapp-section h3,
+.bulk-whatsapp-section h3 {
+    color: #25d366;
+    margin-top: 0;
+}
+
+.whatsapp-controls {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 5px;
+    margin-bottom: 15px;
+}
+
+.whatsapp-controls h4 {
+    margin-top: 0;
+    color: #333;
+}
+
+.single-whatsapp-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    align-items: end;
+}
+
+.single-whatsapp-controls .form-group {
+    flex: 1;
+    min-width: 200px;
+}
+
+#whatsapp_students_table {
+    margin-top: 15px;
+}
+
+#whatsapp_students_table table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+#whatsapp_students_table th,
+#whatsapp_students_table td {
+    padding: 8px;
+    text-align: left;
+    border-bottom: 1px solid #ddd;
+}
+
+#whatsapp_students_table th {
+    background-color: #f8f9fa;
+    font-weight: bold;
+}
+
+.whatsapp-status {
+    padding: 10px;
+    border-radius: 5px;
+    margin: 10px 0;
+}
+
+.whatsapp-status.success {
+    background-color: #d4edda;
+    border: 1px solid #c3e6cb;
+    color: #155724;
+}
+
+.whatsapp-status.error {
+    background-color: #f8d7da;
+    border: 1px solid #f5c6cb;
+    color: #721c24;
+}
+
+.whatsapp-status.info {
+    background-color: #d1ecf1;
+    border: 1px solid #bee5eb;
+    color: #0c5460;
+}
+
+/* WhatsApp icon styling */
+.whatsapp-icon {
+    color: #25d366;
+    font-size: 1.2em;
+}
+
+/* Form styling for WhatsApp settings */
+.whatsapp-settings-section .form-group {
+    margin-bottom: 15px;
+}
+
+.whatsapp-settings-section label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: bold;
+}
+
+.whatsapp-settings-section input[type="text"],
+.whatsapp-settings-section textarea {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+}
+
+.whatsapp-settings-section .description {
+    font-size: 0.9em;
+    color: #666;
+    margin-top: 5px;
+}
+
+/* Button styling */
+#test_whatsapp,
+#send_single_whatsapp,
+#send_bulk_whatsapp {
+    background-color: #25d366;
+    border-color: #25d366;
+    color: white;
+}
+
+#test_whatsapp:hover,
+#send_single_whatsapp:hover,
+#send_bulk_whatsapp:hover {
+    background-color: #128c7e;
+    border-color: #128c7e;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+    .single-whatsapp-controls {
+        flex-direction: column;
+    }
+    
+    .single-whatsapp-controls .form-group {
+        min-width: auto;
+    }
+    
+    .whatsapp-settings-section,
+    .single-whatsapp-section,
+    .bulk-whatsapp-section {
+        padding: 15px;
+    }
+} 

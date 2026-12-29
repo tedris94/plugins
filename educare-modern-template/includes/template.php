@@ -457,6 +457,12 @@ function educare_modern_template($print = null, $template_details = false, $stti
 						'date' => '',
 						'signature' => '',
 					],
+					'master_mistress' => [
+						'comments' => '',
+						'name' => '',
+						'date' => '',
+						'signature' => '',
+					],
 					'principal' => [
 						'comments' => '',
 						'name' => '',
@@ -470,6 +476,54 @@ function educare_modern_template($print = null, $template_details = false, $stti
 
 				if (isset($others->remarks)) {
 					$remarks = $others->remarks;
+				}
+
+				// Educare stores class signatures under master_mistress (edit results + educare-mm-signature).
+				// Fall back to legacy teacher key for older result records.
+				$mm_remarks = (isset($remarks->master_mistress) && is_object($remarks->master_mistress))
+					? $remarks->master_mistress
+					: ((isset($remarks->teacher) && is_object($remarks->teacher)) ? $remarks->teacher : (object) array(
+						'comments' => '',
+						'name' => '',
+						'date' => '',
+						'signature' => '',
+					));
+
+				// Fill empty name/signature/date from scoped class signature (Class + Year + Exam).
+				if (function_exists('educare_resolve_master_mistress_signature')
+					&& (empty($mm_remarks->signature) || empty($mm_remarks->name))) {
+					$resolved_mm = educare_resolve_master_mistress_signature(
+						isset($print->Class) ? $print->Class : '',
+						isset($print->Year) ? $print->Year : '',
+						isset($print->Exam) ? $print->Exam : ''
+					);
+
+					if (is_array($resolved_mm)) {
+						if (empty($mm_remarks->name) && !empty($resolved_mm['name'])) {
+							$mm_remarks->name = $resolved_mm['name'];
+						}
+						if (empty($mm_remarks->signature) && !empty($resolved_mm['signature'])) {
+							$mm_remarks->signature = $resolved_mm['signature'];
+						}
+						if (empty($mm_remarks->date) && !empty($resolved_mm['date'])) {
+							$mm_remarks->date = $resolved_mm['date'];
+						}
+					}
+				}
+
+				$display_average = 0;
+				if (isset($quick_overview->average)) {
+					$display_average = (float) preg_replace('/[^0-9.]/', '', (string) $quick_overview->average);
+				}
+
+				$mm_display_comment = isset($mm_remarks->comments) ? $mm_remarks->comments : '';
+				if (function_exists('educare_resolve_master_mistress_comment_for_display')) {
+					$mm_display_comment = educare_resolve_master_mistress_comment_for_display($mm_display_comment, $display_average);
+				}
+
+				$principal_display_comment = isset($remarks->principal->comments) ? $remarks->principal->comments : '';
+				if (function_exists('educare_resolve_principal_comment_for_display')) {
+					$principal_display_comment = educare_resolve_principal_comment_for_display($principal_display_comment, $display_average);
 				}
 
 				if (educare_check_status('print_only_remarks') == 'checked') {
@@ -488,46 +542,50 @@ function educare_modern_template($print = null, $template_details = false, $stti
 							<tbody>
 								<tr>
 									<td>Master/Mistress Remarks:</td>
-									<td colspan="5"><?php echo esc_html($remarks->teacher->comments);?></td>
+									<td colspan="5"><?php echo esc_html($mm_display_comment);?></td>
 								</tr>
 
 								<tr>
 									<td>Name:</td>
-									<td><?php echo esc_html($remarks->teacher->name);?></td>
+									<td><?php echo esc_html(isset($mm_remarks->name) ? $mm_remarks->name : '');?></td>
 									<td class="remarks-sign">Signature:</td>
 									<td class="remarks-sign-field">
 										<?php
-										$signature = educare_get_attachment($remarks->teacher->signature, true);
-										
-										if ($signature) {
-											echo '<img src="'.esc_url($signature).'" alt="Teacher Sign" width="100%"/>';
+										if (!empty($mm_remarks->signature)) {
+											$signature = educare_get_attachment($mm_remarks->signature, true);
+											
+											if ($signature) {
+												echo '<img src="'.esc_url($signature).'" alt="Master/Mistress Sign" width="100%"/>';
+											}
 										}
 										?>
 									</td>
 									<td class="remarks-date">Date:</td>
-									<td class="remarks-date-field"><?php echo esc_html($remarks->teacher->date);?></td>
+									<td class="remarks-date-field"><?php echo esc_html(isset($mm_remarks->date) ? $mm_remarks->date : '');?></td>
 								</tr>
 
 								<tr>
 									<td>Principal's Remarks:</td>
-									<td colspan="5"><?php echo esc_html($remarks->principal->comments);?></td>
+									<td colspan="5"><?php echo esc_html($principal_display_comment);?></td>
 								</tr>
 
 								<tr>
 									<td>Name of Principal:</td>
-									<td><?php echo esc_html($remarks->principal->name);?></td>
+									<td><?php echo esc_html(isset($remarks->principal->name) ? $remarks->principal->name : '');?></td>
 									<td class="remarks_sign">Signature:</td>
 									<td>
 										<?php
-										$signature = educare_get_attachment($remarks->principal->signature, true);
-										
-										if ($signature) {
-											echo '<img src="'.esc_url($signature).'" alt="Principal Sign" width="100%"/>';
+										if (isset($remarks->principal->signature) && !empty($remarks->principal->signature)) {
+											$signature = educare_get_attachment($remarks->principal->signature, true);
+											
+											if ($signature) {
+												echo '<img src="'.esc_url($signature).'" alt="Principal Sign" width="100%"/>';
+											}
 										}
 										?>
 									</td>
 									<td class="remarks_sign">Date:</td>
-									<td class="remarks_sign"><?php echo esc_html($remarks->principal->date);?></td>
+									<td class="remarks_sign"><?php echo esc_html(isset($remarks->principal->date) ? $remarks->principal->date : '');?></td>
 								</tr>
 							</tbody>
 						</table>

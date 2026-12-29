@@ -1,0 +1,325 @@
+/**
+ * Admin Settings CSS for Educare Custom Template
+ * 
+ * Styles for contact fields and logo upload functionality
+ */
+
+/* Contact Fields Section */
+.contact-fields-section {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 20px;
+    margin: 20px 0;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.contact-fields-section h3 {
+    margin-top: 0;
+    color: #23282d;
+    border-bottom: 2px solid #0073aa;
+    padding-bottom: 10px;
+    margin-bottom: 20px;
+}
+
+.contact-field {
+    margin-bottom: 20px;
+}
+
+.contact-field label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 5px;
+    color: #23282d;
+}
+
+.contact-field input {
+    width: 100%;
+    max-width: 400px;
+    padding: 8px 12px;
+    border: 2px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+    transition: border-color 0.3s ease;
+}
+
+.contact-field input:focus {
+    border-color: #0073aa;
+    outline: none;
+    box-shadow: 0 0 0 1px #0073aa;
+}
+
+.contact-field input.invalid {
+    border-color: #dc3232;
+    box-shadow: 0 0 0 1px #dc3232;
+}
+
+.contact-field .description {
+    margin-top: 5px;
+    color: #666;
+    font-style: italic;
+}
+
+.error-message {
+    color: #dc3232;
+    font-size: 12px;
+    margin-top: 5px;
+    display: block;
+}
+
+/* Logo Upload Section */
+.enhanced-logo-upload {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 20px;
+    margin: 20px 0;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.enhanced-logo-upload h3 {
+    margin-top: 0;
+    color: #23282d;
+    border-bottom: 2px solid #0073aa;
+    padding-bottom: 10px;
+    margin-bottom: 20px;
+}
+
+.logo-upload-section {
+    margin-bottom: 30px;
+    padding: 15px;
+    background: #f9f9f9;
+    border-radius: 6px;
+    border: 1px solid #e5e5e5;
+}
+
+.logo-upload-section h4 {
+    margin-top: 0;
+    color: #23282d;
+    margin-bottom: 15px;
+}
+
+.logo-upload-container {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.logo-preview {
+    width: 120px;
+    height: 120px;
+    border: 2px dashed #ddd;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fafafa;
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+.logo-preview:hover {
+    border-color: #0073aa;
+    background: #f0f8ff;
+}
+
+.logo-preview-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 4px;
+    transition: opacity 0.3s ease;
+}
+
+/* Watermark preview opens media library on click (delegated handler in admin-settings.js) */
+.ect-results-watermark-settings #results-watermark-preview {
+    cursor: pointer;
+}
+
+.logo-placeholder {
+    text-align: center;
+    color: #666;
+}
+
+.logo-placeholder .dashicons {
+    font-size: 32px;
+    margin-bottom: 10px;
+    color: #999;
+}
+
+.logo-placeholder p {
+    margin: 0;
+    font-size: 12px;
+}
+
+.logo-upload-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 150px;
+}
+
+.logo-upload-controls button {
+    padding: 8px 16px;
+    border-radius: 4px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.logo-upload-controls button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+/* Field Icons */
+.contact-field {
+    position: relative;
+}
+
+.contact-field .dashicons {
+    position: absolute;
+    left: 10px;
+    top: 35px;
+    color: #666;
+    font-size: 16px;
+}
+
+.contact-field input {
+    padding-left: 35px;
+}
+
+/* Mobile Responsive */
+@media (max-width: 768px) {
+    .logo-upload-container {
+        flex-direction: column;
+        align-items: center;
+    }
+    
+    .logo-preview {
+        width: 100px;
+        height: 100px;
+    }
+    
+    .logo-upload-controls {
+        width: 100%;
+        flex-direction: row;
+        justify-content: center;
+    }
+    
+    .contact-field input {
+        max-width: 100%;
+    }
+    
+    .mobile-layout .logo-upload-container {
+        text-align: center;
+    }
+    
+    .mobile-layout .contact-fields-section {
+        padding: 15px;
+    }
+}
+
+/* Success/Error Messages */
+.notice {
+    margin: 10px 0;
+    padding: 10px 15px;
+    border-radius: 4px;
+    border-left: 4px solid;
+}
+
+.notice-success {
+    background: #d4edda;
+    border-color: #28a745;
+    color: #155724;
+}
+
+.notice-error {
+    background: #f8d7da;
+    border-color: #dc3545;
+    color: #721c24;
+}
+
+.notice-info {
+    background: #d1ecf1;
+    border-color: #17a2b8;
+    color: #0c5460;
+}
+
+/* Loading States */
+.loading {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.loading::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+    border: 2px solid #f3f3f3;
+    border-top: 2px solid #0073aa;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Accessibility */
+.screen-reader-text {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+/* Focus Management */
+input:focus,
+button:focus {
+    outline: 2px solid #0073aa;
+    outline-offset: 2px;
+}
+
+/* High Contrast Mode */
+@media (prefers-contrast: high) {
+    .contact-fields-section,
+    .enhanced-logo-upload {
+        border-width: 2px;
+    }
+    
+    .logo-preview {
+        border-width: 3px;
+    }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+    .logo-preview-img,
+    .logo-upload-controls button {
+        transition: none;
+    }
+    
+    .loading::after {
+        animation: none;
+    }
+}
+
+/* Print Styles */
+@media print {
+    .logo-upload-controls,
+    .contact-field input {
+        display: none;
+    }
+    
+    .logo-preview {
+        border: 1px solid #000;
+    }
+} 

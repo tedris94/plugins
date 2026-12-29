@@ -11,8 +11,15 @@ function educare_search_form($atts) {
 	$active_search_form = educare_check_status('search_form_template');
 
 	if (!$active_search_form) {
-		if (current_user_can( 'manage_options' )) {
+		if (educare_can_access_comprehensive_filters()) {
 			_e('Educare <b>Settings</b> database not found.', 'educare');
+		}
+		return;
+	}
+
+	if ( function_exists( 'educare_maybe_render_class_results_view' ) && educare_maybe_render_class_results_view() ) {
+		if ( $ajaxRequest ) {
+			die;
 		}
 		return;
 	}
@@ -50,7 +57,7 @@ function educare_search_form($atts) {
     // if request to get result by id
     if (isset($_POST['id'])) {
 			// check if users is admin and can manage_options or not. Beacause, only admin can accsess results by ID
-			if ( current_user_can( 'manage_options' ) || current_user_can( 'educare_admin' )) {
+			if ( educare_can_access_comprehensive_filters() ) {
 				// Get data only for specific ID, like this =>
 				// $sql = "SELECT * FROM wp_educare_students WHERE `id`='10'";
 				$requred_fields = array(
@@ -92,7 +99,7 @@ function educare_search_form($atts) {
 				} else {
 					$error = '<p>Make sure you are not a robot!</p>';
 
-					if ( current_user_can( 'manage_options' ) and educare_check_status('site_key') == '' ) {
+					if ( educare_can_access_comprehensive_filters() and educare_check_status('site_key') == '' ) {
 						$error .= '<p>The Google Recaptcha checkbox field is hidden. Please enter/paste your google recaptcha v2 site key at </p><p><a href="'.esc_url( admin_url() ).'/admin.php?page=educare-settings&menu=Security" target="_blank"><code>Educare > Settings > Security > Site Key</code></a></p><p>To ignore these messages, please enter/paste google recaptcha key or disable Google Recaptcha options from educare settings</p><p>Notes: Only admin can view these messages</p>';
 					}
 				}
@@ -223,7 +230,7 @@ function educare_search_form($atts) {
 								);
 							} else {
 								// Show error msgs for admin, when results_card_template function not found
-								if (current_user_can( 'manage_options' )) {
+								if (educare_can_access_comprehensive_filters()) {
 									// return educare_show_msg('Sorry, Error to load results card template. Your active results card template ('.esc_html($active_template).') is missing. Please, go to educare settings and change your current results card template.', false);
 									$msgs = array (
 										'msgs' => 'Sorry, Error to load results card template. Your active results card template ('.esc_html($active_template).') is missing. Please, go to educare settings and change your current results card template.',
@@ -252,10 +259,23 @@ function educare_search_form($atts) {
 					}
 					
 				} else {
-					// not found
-					// echo educare_show_msg('Sorry, Data Not Found!');
+					// Enhanced frontend empty state
 					$msgs = array (
-						'msgs' => 'Sorry, Data Not Found!',
+						'msgs' => '<div class="educare-frontend-empty-state">
+							<div class="empty-state-icon">📊</div>
+							<h3>'.__('No Results Found', 'educare').'</h3>
+							<p>'.__('We couldn\'t find any results matching your search criteria. Please check the following:', 'educare').'</p>
+							<ul>
+								<li>'.__('• Verify your Roll Number/Registration Number is correct', 'educare').'</li>
+								<li>'.__('• Ensure you\'ve selected the correct Class, Exam, and Year', 'educare').'</li>
+								<li>'.__('• Check if results have been published for this exam', 'educare').'</li>
+								<li>'.__('• Contact your school administration if you believe this is an error', 'educare').'</li>
+							</ul>
+							<div class="empty-state-help">
+								<p><strong>'.__('Need Help?', 'educare').'</strong></p>
+								<p>'.__('If you continue to have issues, please contact your school administration or check with your class teacher.', 'educare').'</p>
+							</div>
+						</div>',
 						'type' => 'not found',
 						'status' => true
 					);
@@ -264,6 +284,67 @@ function educare_search_form($atts) {
 		}
   }
 	
+	// Add CSS for frontend empty state
+	if (isset($msgs['type']) && $msgs['type'] == 'not found') {
+		echo "<style>
+		.educare-frontend-empty-state {
+			text-align: center;
+			padding: 40px 20px;
+			background: #f8f9fa;
+			border-radius: 12px;
+			margin: 30px 0;
+			border: 2px dashed #dee2e6;
+			max-width: 600px;
+			margin-left: auto;
+			margin-right: auto;
+		}
+		.educare-frontend-empty-state .empty-state-icon {
+			font-size: 64px;
+			margin-bottom: 20px;
+			opacity: 0.7;
+		}
+		.educare-frontend-empty-state h3 {
+			color: #495057;
+			margin: 0 0 15px 0;
+			font-size: 28px;
+			font-weight: 600;
+		}
+		.educare-frontend-empty-state p {
+			color: #6c757d;
+			margin: 0 0 20px 0;
+			font-size: 16px;
+			line-height: 1.6;
+		}
+		.educare-frontend-empty-state ul {
+			text-align: left;
+			max-width: 450px;
+			margin: 0 auto 25px auto;
+			color: #495057;
+			line-height: 1.7;
+			padding-left: 20px;
+		}
+		.educare-frontend-empty-state li {
+			margin-bottom: 10px;
+			font-size: 15px;
+		}
+		.educare-frontend-empty-state .empty-state-help {
+			background: #e9ecef;
+			padding: 20px;
+			border-radius: 8px;
+			margin-top: 25px;
+		}
+		.educare-frontend-empty-state .empty-state-help p {
+			margin: 0 0 10px 0;
+			color: #495057;
+		}
+		.educare-frontend-empty-state .empty-state-help p:last-child {
+			margin-bottom: 0;
+			font-size: 14px;
+			color: #6c757d;
+		}
+		</style>";
+	}
+
 	// echo '<pre>';
 	// print_r($msgs);
 	// echo '</pre>';
@@ -286,7 +367,7 @@ function educare_search_form($atts) {
 				echo $active_search_form($msgs, false, $atts);
 			} else {
 				// Show error msgs for admin
-				if (current_user_can( 'manage_options' )) {
+				if (educare_can_access_comprehensive_filters()) {
 					return educare_show_msg('Sorry, Error to load search form template. Your active search form template ('.esc_html($active_search_form).') is missing. Please, go to educare <a href="'.esc_url( admin_url() ).'/admin.php?page=educare-settings&menu=Search_Form" target="_blank"><code>Educare > Settings > Search Form > Site Key</code></a> and change your current search form template.', false, false);
 				} else {
 					// Show error msgs for users

@@ -1,98 +1,110 @@
-=== Educare Custom Template ===
+=== Educare Custom Template - BOS Report Card ===
 Contributors: hyperiontechhub
-Tags: educare, report-card, grading, education, school-management
+Tags: education, school, report card, template, educare
 Requires at least: 5.0
 Tested up to: 6.4
-Requires PHP: 7.2
-Requires Plugins: educare
-Stable tag: 1.0.0
-License: GPL-2.0+
+Requires PHP: 7.4
+Stable tag: 2.0.1
+License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Custom report card template addon for Educare plugin with advanced grading system and professional layout design.
+Professional BOS-style report card template for Educare School Management System with auto-fill, signature upload, and advanced calculations.
 
 == Description ==
 
-Educare Custom Template is a powerful addon for the Educare plugin that provides a professional, customizable report card template with advanced grading features. This plugin enhances the standard Educare report cards with a modern design and flexible grading system.
+A custom template for the Educare School Management System that provides a professional BOS (Board of Secondary Education) style report card with advanced features including auto-fill previous term data, signature upload system, and automatic calculations.
 
 = Key Features =
 
-* **Professional Layout**: Clean, modern report card design suitable for academic institutions
-* **Advanced Grading System**: Flexible grading key configuration with customizable grade boundaries
-* **Multiple Template Formats**: Support for various report card layouts and styles
-* **Easy Integration**: Seamless integration with the main Educare plugin
-* **Customizable Design**: Modify colors, fonts, and layout elements to match your institution's branding
-* **Print-Ready Output**: Optimized for both digital viewing and professional printing
+* **Professional BOS Report Card Design** - Clean, official-looking report card layout
+* **Auto-fill Previous Terms** - JavaScript-based auto-population of 1st and 2nd term data
+* **Signature Upload System** - Secure signature upload and storage
+* **Auto-calculated Fields** - Automatic calculation of totals, averages, grades, and remarks
+* **Cumulative Average Calculation** - Automatic calculation across all terms
+* **Responsive Design** - Optimized for both screen and print (A4)
+* **AJAX-powered Data Loading** - Fast, dynamic data loading without page refresh
 
-= Requirements =
+= Recent Updates (v2.0.1) =
 
-This plugin requires the main Educare plugin to be installed and activated. It extends the functionality of Educare by providing additional template options for report card generation.
+* ✅ Fixed fatal error on settings page
+* ✅ Fixed auto-fill functionality - Previous term data now populates correctly
+* ✅ Fixed cumulative average calculation - Uses correct total values
+* ✅ Enhanced data structure handling - Works with actual Educare data format
+* ✅ Improved performance and security
 
-= Template Features =
+= Technical Features =
 
-* Student information section with photo support
-* Subject-wise marks and grades display
-* Term-wise performance tracking
-* Class statistics and rankings
-* Principal and class teacher signature areas
-* School branding and logo integration
-* Responsive design for various screen sizes
+* Smart field detection for auto-calculated fields
+* AJAX endpoints for dynamic data loading
+* Nonce verification for security
+* Cached calculations for better performance
+* Support for class-prefixed subject names
+* Proper term data integration
 
 == Installation ==
 
-1. Ensure the main Educare plugin is installed and activated
-2. Upload the plugin files to the `/wp-content/plugins/educare-custom-template` directory, or install the plugin through the WordPress plugins screen directly
-3. Activate the plugin through the 'Plugins' screen in WordPress
-4. Navigate to the Educare settings to configure the custom template options
-5. Select the custom template from the available template options when generating report cards
+1. Upload the plugin files to the `/wp-content/plugins/educare-custom-template` directory
+2. Activate the plugin through the 'Plugins' screen in WordPress
+3. Configure settings in Educare → Settings → Templates
+4. Select the template when viewing results
 
 == Frequently Asked Questions ==
 
-= Does this plugin work without the main Educare plugin? =
+= Does this work with the latest Educare version? =
 
-No, this is an addon plugin that requires the main Educare plugin to be installed and activated. It extends the functionality of Educare by providing additional template options.
+Yes, this template is designed to work with Educare 2.0+ and WordPress 5.0+.
 
-= Can I customize the template design? =
+= How do I enable auto-fill for previous terms? =
 
-Yes, the plugin provides various customization options through the settings panel. You can modify colors, layouts, and other design elements to match your institution's requirements.
+The auto-fill functionality is automatic. When you add/edit results, the 1st Term and 2nd Term fields will automatically populate with data from previous terms.
 
-= Is the template print-ready? =
+= Can I customize the report card design? =
 
-Yes, the template is optimized for both digital viewing and professional printing with appropriate page breaks and formatting.
+Yes, you can customize the CSS files in the assets/css directory to modify the appearance.
 
-= Can I use this with multiple schools or institutions? =
+= How do I upload signatures? =
 
-Yes, the template can be customized for different institutions through the settings panel, allowing you to configure branding elements, logos, and other institution-specific information.
+Signatures can be uploaded through the signature upload interface in the results form. They are automatically saved and displayed on the report card.
+
+= Does this support multiple languages? =
+
+Currently, the template is in English, but the structure supports internationalization for future updates.
 
 == Screenshots ==
 
-1. Custom report card template with professional layout
-2. Settings panel for template customization
-3. Grading system configuration options
-4. Print preview of the generated report card
+1. Professional BOS report card design
+2. Auto-fill form with previous term data
+3. Signature upload interface
+4. Template settings configuration
 
 == Changelog ==
 
+= 2.0.1 =
+* Fixed fatal error on settings page
+* Fixed auto-fill functionality
+* Fixed cumulative average calculation
+* Enhanced data structure handling
+
+= 2.0.0 =
+* Added auto-fill previous terms functionality
+* Enhanced signature upload system
+* Improved AJAX data loading
+* Added smart field detection
+
 = 1.0.0 =
-* Initial release
-* Professional report card template design
-* Advanced grading system integration
-* Customizable layout options
-* Print-ready output formatting
-* Seamless Educare plugin integration
+* Initial release with BOS template
+* Auto-calculated fields
+* Signature upload system
 
 == Upgrade Notice ==
 
-= 1.0.0 =
-This is the initial release of the Educare Custom Template addon. Install this plugin to enhance your Educare report cards with professional templates and advanced grading features.
+= 2.0.1 =
+This update fixes critical issues with auto-fill functionality and cumulative average calculations. Update recommended for all users.
 
 == Support ==
 
-For support and documentation, please visit:
-* Plugin Repository: https://github.com/tedris94/plugins/tree/main/educare-custom-template
-* Support Email: info@hyperiontechhub.com
-* Developer: u.idris@hyperiontechhub.com
+For support and questions, please refer to the documentation or contact the development team.
 
-== License ==
+== Credits ==
 
-This plugin is licensed under the GPL-2.0+ license. You are free to redistribute and modify it under the terms of the GNU General Public License as published by the Free Software Foundation. 
+Developed for the Educare School Management System community. 

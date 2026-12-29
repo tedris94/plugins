@@ -30,12 +30,18 @@ function educare_add_default_settings($list, $show_data = null, $new_data = null
 			// 'auto_positions' => 'unchecked',
 			'certificate_system' => 'checked',
 			'rattings_system' => 'checked',
+			'rattings_display_mode' => 'default',
+			'grade_sheet_hide_term_breakdown_columns' => 'unchecked',
+			'lock_previous_term_fields' => 'checked',
+			'report_card_class_summary_pupil_averages' => 'unchecked',
+			'grade_sheet_class_average_from_pupil_averages' => 'unchecked',
 			'grading_key' => 'unchecked',
 			'student_info' => 'checked',
 			'details' => 'checked',
 			'grade_sheet' => 'checked',
 			'show_banner' => 'checked',
 			'quick_overview' => 'checked',
+			'quick_overview_position_in_class' => 'checked',
 			'remarks' => 'checked',
 			'publish_results_by_teachers' => 'unchecked',
 			'print_only_remarks' => 'unchecked',
@@ -52,6 +58,7 @@ function educare_add_default_settings($list, $show_data = null, $new_data = null
 			'results_page' => 'results',
 			'profiles_page' => 'profiles',
 			'edit_profiles_page' => 'edit-profiles',
+			'bulk_reset_temp_password' => 'Model_Islamic@123',
 			'front_dashboard' => 'dashboard',
 			'institute' => 'Name Of The Institutions (Title) Or Slogan',
 			'optional_sybmbol' => '✓',
@@ -157,6 +164,33 @@ function educare_add_default_settings($list, $show_data = null, $new_data = null
 							'placeholder' => '00',
 							'type' => 'number',
 							'auto' => 'off'
+						),
+						'term1' => array(
+							'title' => '1st Term',
+							'subtitle' => 'First Term Marks',
+							'status' => 'unchecked',
+							'default_value' => '0',
+							'placeholder' => '00',
+							'type' => 'number',
+							'auto' => 'off'
+						),
+						'term2' => array(
+							'title' => '2nd Term',
+							'subtitle' => 'Second Term Marks',
+							'status' => 'unchecked',
+							'default_value' => '0',
+							'placeholder' => '00',
+							'type' => 'number',
+							'auto' => 'off'
+						),
+						'cumulative_average' => array(
+							'title' => 'Cumulative Average',
+							'subtitle' => 'Average of All Terms',
+							'status' => 'unchecked',
+							'default_value' => '0',
+							'placeholder' => '00',
+							'type' => 'number',
+							'auto' => 'on'
 						),
 						'gpa' => array(
 							'title' => 'GPA',
@@ -282,32 +316,72 @@ function educare_add_default_settings($list, $show_data = null, $new_data = null
 			'2025',
 		);
 	} elseif ($list == 'Extra_field') {
-		// Default setting for extra fiels
+		// Default setting for extra fields
 		$target = array(
 			array (
 				'title' => 'Date of Birth',
 				'type' => 'date',
-        'for' => Array ('students', 'teachers')
+				'for' => Array ('students', 'teachers')
 			),
 			array (
-				'title' => 'Fathers Name',
+				'title' => 'Father\'s Name',
 				'type' => 'text',
-        'for' => Array ('students', 'teachers')
+				'for' => Array ('students', 'teachers')
 			),
 			array (
-				'title' => 'Mothers Name',
+				'title' => 'Mother\'s Name',
 				'type' => 'text',
-        'for' => Array ('students', 'teachers')
+				'for' => Array ('students', 'teachers')
 			),
 			array (
-				'title' => 'Fathers Name',
-				'type' => 'Type',
-        'for' => Array ('students')
-			),
-			array (
-				'title' => ' Mobile No',
+				'title' => 'Father\'s Phone No',
 				'type' => 'number',
-        'for' => Array ('students')
+				'for' => Array ('students')
+			),
+			array (
+				'title' => 'Mother\'s Phone No',
+				'type' => 'number',
+				'for' => Array ('students')
+			),
+			array (
+				'title' => 'Parent Email',
+				'type' => 'email',
+				'for' => Array ('students')
+			),
+			array (
+				'title' => 'Next Term Begins',
+				'type' => 'date',
+				'for' => Array ('students')
+			),
+			array (
+				'title' => 'School Fees for Next Term',
+				'type' => 'number',
+				'for' => Array ('students')
+			),
+			array (
+				'title' => 'Teacher\'s Email',
+				'type' => 'email',
+				'for' => Array ('teachers')
+			),
+			array (
+				'title' => 'Designation',
+				'type' => 'text',
+				'for' => Array ('teachers')
+			),
+			array (
+				'title' => 'Principal Office',
+				'type' => 'text',
+				'for' => Array ('teachers')
+			),
+			array (
+				'title' => 'Address',
+				'type' => 'textarea',
+				'for' => Array ('students', 'teachers')
+			),
+			array (
+				'title' => 'Guarantor',
+				'type' => 'text',
+				'for' => Array ('students', 'teachers')
 			)
 		);
 	} else {
@@ -354,6 +428,3 @@ function educare_default_settings() {
 	educare_add_default_settings('Year');
 	educare_add_default_settings('Extra_field');
 }
-
-
-?>

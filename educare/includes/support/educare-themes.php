@@ -89,6 +89,30 @@ function educare_enqueue_front_script() {
 			'url' => admin_url( 'admin-ajax.php' ),
 			'nonce' => wp_create_nonce( 'educare_form_nonce' )
 	) );
+	
+	// Localize principal role information for frontend
+	$current_user = wp_get_current_user();
+	$is_principal = false;
+	
+	// Check if user has educare_principal role
+	if ($current_user && !empty($current_user->roles)) {
+		$is_principal = in_array('educare_principal', $current_user->roles);
+	}
+	
+	// Also check if educare_is_principal function exists and use it
+	if (function_exists('educare_is_principal')) {
+		$is_principal = educare_is_principal() || $is_principal;
+	}
+	
+	wp_localize_script( 'educare-front-script', 'educare_ajax', array(
+		'is_principal' => $is_principal,
+		'user_roles' => $current_user ? $current_user->roles : array(),
+		'debug_info' => array(
+			'function_exists' => function_exists('educare_is_principal'),
+			'user_id' => $current_user ? $current_user->ID : 0,
+			'is_logged_in' => is_user_logged_in()
+		)
+	) );
 }
 
 add_action( 'admin_enqueue_scripts', 'educare_enqueue_front_script' );

@@ -70,12 +70,44 @@ if (!defined('ABSPATH')) {
       <hr>
       <br>
 
+      <div class="select">
+        <div class="logo">
+          <img src="<?php echo esc_url(EDUCARE_URL . 'assets/img/hyperion-tech-hub-logo.svg'); ?>" alt="Hyperion Tech Hub" style="max-width: 150px; height: auto; display: block;" />
+        </div>
+
+        <div>
+          <h4><?php _e('Security & Functionality Enhancements', 'educare'); ?></h4>
+          <p><?php _e('Major security improvements, bug fixes, and functionality enhancements implemented by:', 'educare'); ?></p>
+          <p>
+            <strong>Hyperion Tech Hub (Idris Bala Usman)</strong><br>
+            <strong>Contact:</strong> <a href="mailto:u.idris@hyperiontechhub.com">u.idris@hyperiontechhub.com</a><br>
+            <strong>Website:</strong> <a href="https://hyperiontechhub.com" target="_blank">https://hyperiontechhub.com</a><br>
+            <strong>GitHub:</strong> <a href="https://github.com/tedris94" target="_blank">https://github.com/tedris94</a>
+          </p>
+          <p><strong>Ownership:</strong> The lifetime Educare license was purchased by Hyperion Tech Hub. This installation is the proprietary Educare product maintained by Idris Bala Usman (tedris94), with extensive custom modifications since the original purchase.</p>
+          <p><strong>Key Improvements:</strong></p>
+          <ul>
+            <li>Enhanced access control system with proper capability checks</li>
+            <li>Fixed teacher subject assignment and filtering vulnerabilities</li>
+            <li>Improved marksheet security with deletion protection</li>
+            <li>Enhanced password handling during teacher profile editing</li>
+            <li>Comprehensive security audit and vulnerability patching</li>
+            <li>Integration with custom role management system</li>
+            <li>Fees, payment blacklist, results filler, Arabic/RTL report cards, and school portal workflows</li>
+          </ul>
+        </div>
+      </div>
+
+      <br>
+      <hr>
+      <br>
+
       <p>
         <b>Name:</b> Educare <br>
         <b>Version:</b> <?php echo esc_html(EDUCARE_VERSION); ?> (Premium)<br>
         <b>Settings Version:</b> <?php echo esc_html(EDUCARE_SETTINGS_VERSION); ?> <br>
         <b>Results Version:</b> <?php echo esc_html(EDUCARE_RESULTS_VERSION); ?> <br>
-        <b>Changelog:</b> The change log is located in the <strong>`changelog.md`</strong> file in the plugin folder. You may also <a href="https://github.com/FixBD/Educare/blob/FixBD/changelog.md" target="_blank">View The Change Logs</a> at online.
+        <b>Changelog:</b> Current proprietary changes are documented in the repository <a href="https://github.com/tedris94/plugins" target="_blank">README</a> and <strong>`changelog.md`</strong>.
       </p>
 
       <p>If you're a theme author, plugin author, or just a code hobbyist, you can follow this <a href="http://github.com/fixbd/educare" target="_blank">DEVELOPMENT INTRODUCTIONS</a> on GitHub Repositories.

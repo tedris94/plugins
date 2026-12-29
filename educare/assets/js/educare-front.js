@@ -7,6 +7,20 @@
  *
  */
 
+// Suppress console.log for production - MUST run before any other code
+(function() {
+    'use strict';
+    if (typeof console !== 'undefined') {
+        // Suppress all console methods
+        var noop = function() {};
+        console.log = noop;
+        console.debug = noop;
+        console.info = noop;
+        console.warn = noop;
+        console.error = noop;
+    }
+})();
+
 // jQuery 
 jQuery(document).ready(function($) {
   $(document).on("click", "#educareResults #educareForm .results_button", function(event) {
@@ -53,6 +67,20 @@ jQuery(document).ready(function($) {
   });
 
   $(document).on("click", ".print_button", function(event) {
+    // Check if user is principal and disable print functionality
+    var isPrincipal = false;
+    if (typeof educare_ajax !== 'undefined' && educare_ajax.is_principal) {
+      isPrincipal = true;
+    } else if (typeof educare_ajax !== 'undefined' && educare_ajax.user_roles) {
+      // Check if user has educare_principal role
+      isPrincipal = educare_ajax.user_roles.indexOf('educare_principal') !== -1;
+    }
+    
+    if (isPrincipal) {
+      event.preventDefault();
+      alert('Print functionality is not available for principals.');
+      return false;
+    }
     window.print();
   });
 
@@ -64,4 +92,89 @@ jQuery(document).ready(function($) {
   setTimeout(function() {
     $('#Progress-Report').addClass('tab-pane');
   }, 1000); // 1000 milliseconds = 1 second
+  
+  // Additional check: If educare_ajax is not available, try to check user role directly
+  var isPrincipal = false;
+  if (typeof educare_ajax !== 'undefined' && educare_ajax.is_principal) {
+    isPrincipal = true;
+  } else if (typeof educare_ajax !== 'undefined' && educare_ajax.user_roles) {
+    // Check if user has educare_principal role
+    isPrincipal = educare_ajax.user_roles.indexOf('educare_principal') !== -1;
+  }
+  
+  // If we couldn't determine the role yet, wait a bit and check again
+  if (!isPrincipal && typeof educare_ajax !== 'undefined' && educare_ajax.debug_info && educare_ajax.debug_info.is_logged_in) {
+    // Check multiple times to ensure we catch the role
+    var checkCount = 0;
+    var maxChecks = 10;
+    
+    function checkRolePeriodically() {
+      checkCount++;
+      
+      if (educare_ajax.is_principal || (educare_ajax.user_roles && educare_ajax.user_roles.indexOf('educare_principal') !== -1)) {
+        disablePrintForPrincipal();
+        return;
+      }
+      
+      if (checkCount < maxChecks) {
+        setTimeout(checkRolePeriodically, 1000); // Check every second
+      }
+    }
+    
+    setTimeout(checkRolePeriodically, 1000); // Start checking after 1 second
+  }
+  
+  // Function to disable print functionality for principals
+  function disablePrintForPrincipal() {
+    // Disable browser print shortcuts (Ctrl+P, Cmd+P)
+    $(document).off('keydown.principalPrint').on('keydown.principalPrint', function(event) {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'p') {
+        event.preventDefault();
+        alert('Print functionality is not available for principals.');
+        return false;
+      }
+    });
+    
+    // Disable right-click context menu
+    $(document).off('contextmenu.principalPrint').on('contextmenu.principalPrint', function(event) {
+      event.preventDefault();
+      return false;
+    });
+    
+    // Disable browser print dialog
+    if (window.principalPrintListener) {
+      window.removeEventListener('beforeprint', window.principalPrintListener);
+    }
+    window.principalPrintListener = function(event) {
+      event.preventDefault();
+      alert('Print functionality is not available for principals.');
+      return false;
+    };
+    window.addEventListener('beforeprint', window.principalPrintListener);
+    
+    // Override window.print function
+    window.originalPrint = window.print;
+    window.print = function() {
+      alert('Print functionality is not available for principals.');
+      return false;
+    };
+  }
+  
+  // Disable print functionality for principals
+  if (isPrincipal) {
+    disablePrintForPrincipal();
+    
+    // Also hide any print buttons that might be visible
+    $('.print_button').hide();
+  }
+  
+  // Additional safety: Check for print buttons every few seconds and hide them for principals
+  setInterval(function() {
+    if (isPrincipal || (typeof educare_ajax !== 'undefined' && educare_ajax.is_principal)) {
+      var printButtons = $('.print_button');
+      if (printButtons.length > 0) {
+        printButtons.hide();
+      }
+    }
+  }, 3000); // Check every 3 seconds
 });

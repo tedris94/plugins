@@ -21,6 +21,22 @@ function educare_process_default_result_system($print) {
 	$print->Others = json_decode($print->Others);
 	$Subject = json_decode($print->Subject);
 
+	// Prefill empty 1st/2nd Term columns from earlier exams so report cards stay correct
+	// even when those values were never persisted on the third-term row.
+	if ( $Subject && function_exists( 'educare_enrich_subject_map_with_prior_term_scores' ) ) {
+		$subject_map = json_decode( wp_json_encode( $Subject ), true );
+		if ( is_array( $subject_map ) ) {
+			$class = isset( $print->Class ) ? (string) $print->Class : '';
+			$year  = isset( $print->Year ) ? (string) $print->Year : '';
+			$exam  = isset( $print->Exam ) ? (string) $print->Exam : '';
+			$group = isset( $print->Group ) ? (string) $print->Group : '';
+			$roll  = isset( $print->Roll_No ) ? (string) $print->Roll_No : '';
+			$regi  = isset( $print->Regi_No ) ? (string) $print->Regi_No : '';
+			educare_enrich_subject_map_with_prior_term_scores( $subject_map, $class, $year, $exam, $group, $roll, $regi, false, isset( $print->Name ) ? (string) $print->Name : '' );
+			$Subject = json_decode( wp_json_encode( $subject_map ) );
+		}
+	}
+
 	if ($Subject) {
 		// We use Educare pre build class StudentResult(). So we just provide student data ($print) into StudentResult() for getting combineMarks, classAverage, highestInClass, lowestInClass, positionOutofAllStudents. also getAllStudent to get all students based on Class, Exam, Year
 		$student = new StudentResult($print);
@@ -86,9 +102,12 @@ function educare_get_marks_terms($student_data) {
 	// Extract subject data from the student_data object
 	$subject = $student_data->Subject;
 	
-	// Fetch template data for terms fields
+	// Fetch template data for terms fields (optional: hide term breakdown columns on card only)
 	$terms = educare_get_template_data('fields', false);
-	
+	if ( function_exists( 'educare_filter_template_terms_for_grade_sheet_display' ) ) {
+		$terms = educare_filter_template_terms_for_grade_sheet_display( $terms );
+	}
+
 	// Fetch results_card data and checked grade_sheet data
 	$results_card = educare_check_status('results_card');
 	$default_terms = educare_checked_data($results_card->grade_sheet, false);
@@ -108,29 +127,32 @@ function educare_get_marks_terms($student_data) {
 			echo '<h2 class="head">' . esc_html__($default_terms['grade_sheet']['title'], 'educare') . wp_kses_post($subtitle) . '</h2>';
 	}
 
-	// Initialize variables for rattings data
+	// Initialize variables for ratings data (JSON key Ratings; legacy Rattings still read).
 	$rattings = $fullWidth = '';
 	$rattings_system = educare_check_status('rattings_system');
+	$rattings_mode    = function_exists( 'educare_get_rattings_display_mode' ) ? educare_get_rattings_display_mode() : 'default';
+	$others           = null;
 
-	// Fetch rattings data if 'rattings_system' is checked and available in Others object
-	if ($rattings_system == 'checked') {
-		if (property_exists($student_data, 'Others')) {
-			$others = $student_data->Others;
-			if (property_exists($others, 'Rattings')) {
-				$rattings = $others->Rattings;
-			}
+	if ( $rattings_system == 'checked' && property_exists( $student_data, 'Others' ) ) {
+		$others = $student_data->Others;
+		if ( function_exists( 'educare_get_others_ratings_root' ) ) {
+			$rattings = educare_get_others_ratings_root( $others );
+		} elseif ( is_object( $others ) && property_exists( $others, 'Rattings' ) ) {
+			$rattings = $others->Rattings;
 		}
 	}
 
-	// Set full width class if rattings data is not available
-	if (!$rattings) {
+	// Set full width class if rattings data is not available, or skill layout uses a wide block below
+	if (!$rattings || 'skill_score' === $rattings_mode) {
 		$fullWidth = 'w-100';
 	}
+
+	$marks_col_class = ( 'skill_score' === $rattings_mode ) ? 'col-md-12' : 'col-md-9';
 
 	// Start HTML output for the main grade sheet table
 	?>
 	<div class="row">
-		<div class="col-md-9 <?php echo esc_attr($fullWidth); ?>">
+		<div class="<?php echo esc_attr( $marks_col_class . ' ' . $fullWidth ); ?>">
 			<div class="table-responsive">
 				<table class="grade_sheet list">
 					<thead>
@@ -203,43 +225,78 @@ function educare_get_marks_terms($student_data) {
 		</div>
 
 		<?php
-		// Rattings system
-		if ($rattings) {
+		// Ratings system — default layout: sidebar; skill layout: separate full-width row below
+		if ( $rattings && 'skill_score' !== $rattings_mode && function_exists( 'educare_get_skill_rattings_schema' ) && function_exists( 'educare_skill_rattings_stored_value' ) ) {
 			echo '<div class="col-md-3">';
 
-			// Loop through rattings and display them in separate tables
-			foreach ($rattings as $term => $remark) {
+			$schema_side = educare_get_skill_rattings_schema();
+			foreach ( $schema_side as $gkey_side => $group_side ) {
+				$items_side = isset( $group_side['items'] ) ? $group_side['items'] : array();
+				$title_side = isset( $group_side['title'] ) ? $group_side['title'] : $gkey_side;
+				if ( ! $items_side ) {
+					continue;
+				}
 				echo '<div class="table-responsive">
 				<table class="grade_sheet rattings">
 				<thead>
 					<tr>
-						<th>' . esc_html__($term, 'educare') . '</th>
-						<th>'.__('Ratings', 'educare').'</th>
+						<th>' . esc_html( $title_side ) . '</th>
+						<th>' . esc_html__( 'Ratings', 'educare' ) . '</th>
 					</tr>
 				</thead>
 				<tbody>
 				';
 
-				// Loop through each remark and its rattings
-				foreach ($remark as $remark_title => $rattings) {
+				foreach ( $items_side as $ikey_side => $ilabel_side ) {
+					$cell_val = educare_skill_rattings_stored_value( $others, $gkey_side, $ikey_side, $ilabel_side );
 					echo '<tr>
-						<td>' . esc_html($remark_title) . '</td>
-						<td class="rattings-status">' . esc_html($rattings) . '</td>
+						<td>' . esc_html( $ilabel_side ) . '</td>
+						<td class="rattings-status">' . esc_html( $cell_val ) . '</td>
 					</tr>';
 				}
 
 				echo '</tbody></table></div>';
 			}
 			echo '</div>';
-		} else {
-			// Display a message if rattings are not available
-			if ($rattings_system == 'checked') {
-				echo '<div class="text-center text-danger">'.__('Ratting data not found', 'educare').'</div>';
-			}
+		} elseif ( ! $rattings && $rattings_system == 'checked' && 'skill_score' !== $rattings_mode ) {
+			// Display a message if rattings are not available (default layout only; skill layout handles empty below)
+			echo '<div class="text-center text-danger">'.__('Rating data not found', 'educare').'</div>';
 		}
 		?>
 	</div>
 	<?php
+	if ( $rattings && 'skill_score' === $rattings_mode && function_exists( 'educare_get_skill_rattings_schema' ) && function_exists( 'educare_skill_rattings_stored_value' ) ) {
+		$schema = educare_get_skill_rattings_schema();
+		$mgmt_ratings = educare_check_settings( 'Rattings' );
+		$scores = array( '5', '4', '3', '2', '1' );
+		echo '<div class="row"><div class="col-md-12"><div class="table-responsive educare-skill-rattings-public-wrap">';
+		foreach ( $schema as $gkey => $group ) {
+			$meta = function_exists( 'educare_skill_ratings_group_display_meta' )
+				? educare_skill_ratings_group_display_meta( $mgmt_ratings, $gkey, $group )
+				: array( 'title' => $group['title'], 'items' => $group['items'] );
+			echo '<table class="grade_sheet rattings" style="width:100%;margin-bottom:12px;">';
+			echo '<thead><tr><th colspan="' . esc_attr( (string) ( 2 + count( $scores ) ) ) . '" style="text-align:center;background:#cfe8e8;">' . esc_html( $meta['title'] ) . '</th></tr>';
+			echo '<tr><th>' . esc_html__( 'No.', 'educare' ) . '</th><th>' . esc_html__( 'Item', 'educare' ) . '</th>';
+			foreach ( $scores as $sc ) {
+				echo '<th style="text-align:center;">' . esc_html( $sc ) . '</th>';
+			}
+			echo '</tr></thead><tbody>';
+			$n = 1;
+			foreach ( $meta['items'] as $ikey => $ilabel ) {
+				$val = educare_skill_rattings_stored_value( $others, $gkey, $ikey, $ilabel );
+				echo '<tr><td>' . esc_html( (string) $n++ ) . '</td><td>' . esc_html( $ilabel ) . '</td>';
+				foreach ( $scores as $sc ) {
+					$mark = ( $val !== '' && (string) $val === (string) $sc ) ? '&#10003;' : '';
+					echo '<td style="text-align:center;border:1px solid #ddd;">' . ( $mark ? wp_kses_post( $mark ) : '&nbsp;' ) . '</td>';
+				}
+				echo '</tr>';
+			}
+			echo '</tbody></table>';
+		}
+		echo '</div></div></div>';
+	} elseif ( $rattings_system == 'checked' && 'skill_score' === $rattings_mode && ! $rattings ) {
+		echo '<div class="row"><div class="col-md-12"><div class="text-center text-danger">' . esc_html__( 'Rating data not found', 'educare' ) . '</div></div></div>';
+	}
 }
 
 
@@ -296,6 +353,33 @@ function educare_default_results_card($print = null, $template_details = false, 
 				'type' => 'number',
 				'auto' => 'off'
 			),
+			'term1' => array(
+				'title' => '1st Term',
+				'subtitle' => 'First Term Marks',
+				'status' => 'unchecked',
+				'default_value' => '0',
+				'placeholder' => '00',
+				'type' => 'number',
+				'auto' => 'off'
+			),
+			'term2' => array(
+				'title' => '2nd Term',
+				'subtitle' => 'Second Term Marks',
+				'status' => 'unchecked',
+				'default_value' => '0',
+				'placeholder' => '00',
+				'type' => 'number',
+				'auto' => 'off'
+			),
+			'cumulative_average' => array(
+				'title' => 'Cumulative Average',
+				'subtitle' => 'Average of All Terms',
+				'status' => 'unchecked',
+				'default_value' => '0',
+				'placeholder' => '00',
+				'type' => 'number',
+				'auto' => 'on'
+			),
 			'gpa' => array(
 				'title' => 'GPA',
 				'subtitle' => 'Number Points',
@@ -351,7 +435,12 @@ function educare_default_results_card($print = null, $template_details = false, 
 			if (educare_check_status('show_banner') == 'checked') {?>
 				<div class="fixbd-flex banner">
 					<div>
-						<img src="<?php echo esc_url(educare_get_attachment($banner->logo1, 'logo1'))?>">
+						<?php
+						$educare_banner_logo1 = educare_get_attachment( $banner->logo1, 'logo1' );
+						if ( $educare_banner_logo1 ) {
+							echo '<img src="' . esc_url( $educare_banner_logo1 ) . '" alt="">';
+						}
+						?>
 					</div>
 					<div class="title">
 						<h1><?php echo esc_html($banner->title)?></h1>
@@ -360,7 +449,12 @@ function educare_default_results_card($print = null, $template_details = false, 
 						<p class="sub-title"><?php echo esc_html($banner->subtitle3)?></p>
 					</div>
 					<div>
-						<img src="<?php echo esc_url(educare_get_attachment($banner->logo2, 'logo2'))?>">
+						<?php
+						$educare_banner_logo2 = educare_get_attachment( $banner->logo2, 'logo2' );
+						if ( $educare_banner_logo2 ) {
+							echo '<img src="' . esc_url( $educare_banner_logo2 ) . '" alt="">';
+						}
+						?>
 					</div>
 				</div>
 				<?php
@@ -370,7 +464,7 @@ function educare_default_results_card($print = null, $template_details = false, 
 				?>
 				<div class="fixbd-flex student-photos">
 					<div class="student-details">
-						<table style="display: block;">
+						<div class="student-info-list">
 							<?php
 							$field = array (
 								'Name',
@@ -383,16 +477,16 @@ function educare_default_results_card($print = null, $template_details = false, 
 							foreach ($field as $field_name) {
 								if (key_exists($field_name, $requred_title)) {
 									echo '
-									<tr>
-									<td>'.esc_html__( $requred_title[$field_name], 'educare' ).'</td>
-									<td>:</td>
-									<td>'.esc_html($print->$field_name).'</td>
-									<tr>
+									<div class="info-row">
+										<span class="info-label">'.esc_html__( $requred_title[$field_name], 'educare' ).'</span>
+										<span class="info-separator">:</span>
+										<span class="info-value">'.esc_html($print->$field_name).'</span>
+									</div>
 									';
 								}
 							}
 							?>
-						</table>
+						</div>
 					</div>
 
 					<?php
@@ -403,7 +497,7 @@ function educare_default_results_card($print = null, $template_details = false, 
 
 					if (educare_check_status('photos') == 'checked') {
 						echo '<div class="s-photos">';
-						$Photos = educare_get_attachment($others->Photos);
+						$Photos = isset($others->Photos) ? educare_get_attachment($others->Photos) : educare_get_attachment(null);
 						echo "<div class='img'><img src='".esc_url($Photos)."' alt='".esc_attr($print->Name)."' width='100%'/></div>";
 						echo '</div>';
 					}
@@ -461,23 +555,26 @@ function educare_default_results_card($print = null, $template_details = false, 
 							<td>'.esc_html($student_data->Class).'</td>
 						</tr>';
 					} else {
-						echo '</tr>';
 						if (key_exists('Roll_No', $requred_title)) {
+							echo '<tr>';
 							echo '<td>'.esc_html__( $requred_title['Roll_No'], 'educare' ).'</td>
 							<td>'.esc_html($student_data->Roll_No).'</td>';
+							echo '</tr>';
 						}
 
 						if (key_exists('Regi_No', $requred_title)) {
-							echo '<tr>
-							<td>'.esc_html__( $requred_title['Regi_No'], 'educare' ).'</td>
+							echo '<tr>';
+							echo '<td>'.esc_html__( $requred_title['Regi_No'], 'educare' ).'</td>
 							<td>'.esc_html($student_data->Regi_No).'</td>';
+							echo '</tr>';
 						}
 
 						if (key_exists('Name', $requred_title)) {
+							echo '<tr>';
 							echo '<td>'.esc_html__( $requred_title['Name'], 'educare' ).'</td>
 							<td>'.esc_html($student_data->Name).'</td>';
+							echo '</tr>';
 						}
-						echo '</tr>';
 					}
 					
 					// Extra field
@@ -495,6 +592,11 @@ function educare_default_results_card($print = null, $template_details = false, 
 						}
 					
 						$count++;
+					}
+					
+					// Close any open row if count is odd
+					if ($count%2 == 0) {
+						echo "</tr>";
 					}
 					
 					$count = 1;
@@ -532,6 +634,11 @@ function educare_default_results_card($print = null, $template_details = false, 
 
 							$count++;
 						}
+					}
+					
+					// Close any open row if count is odd
+					if ($count%2 == 0) {
+						echo "</tr>";
 					}
 					?>
 					
@@ -580,46 +687,50 @@ function educare_default_results_card($print = null, $template_details = false, 
 						<tbody>
 							<tr>
 								<td><?php _e('Master/Mistress Remarks', 'educare');?>:</td>
-								<td colspan="5"><?php echo esc_html($remarks->teacher->comments);?></td>
+								<td colspan="5"><?php echo esc_html(isset($remarks->master_mistress->comments) ? $remarks->master_mistress->comments : 'Good progress');?></td>
 							</tr>
 
 							<tr>
 								<td><?php _e('Name', 'educare');?>:</td>
-								<td><?php echo esc_html($remarks->teacher->name);?></td>
+								<td><?php echo esc_html(isset($remarks->master_mistress->name) ? $remarks->master_mistress->name : 'Class Teacher');?></td>
 								<td class="remarks-sign"><?php _e('Signature', 'educare');?>:</td>
 								<td class="remarks-sign-field">
 									<?php
-									$signature = educare_get_attachment($remarks->teacher->signature, true);
-									
-									if ($signature) {
-										echo '<img src="'.esc_url($signature).'" alt="Teacher Sign" width="100%"/>';
+									if (isset($remarks->master_mistress->signature) && !empty($remarks->master_mistress->signature)) {
+										$signature = educare_get_attachment($remarks->master_mistress->signature, true);
+										
+										if ($signature) {
+											echo '<img src="'.esc_url($signature).'" alt="Master/Mistress Sign" width="100%"/>';
+										}
 									}
 									?>
 								</td>
 								<td class="remarks-date"><?php _e('Date', 'educare');?>:</td>
-								<td class="remarks-date-field"><?php echo esc_html($remarks->teacher->date);?></td>
+								<td class="remarks-date-field"><?php echo esc_html(isset($remarks->master_mistress->date) ? $remarks->master_mistress->date : date('Y-m-d'));?></td>
 							</tr>
 
 							<tr>
 								<td><?php _e("Principal's Remarks", 'educare');?>:</td>
-								<td colspan="5"><?php echo esc_html($remarks->principal->comments);?></td>
+								<td colspan="5"><?php echo esc_html(isset($remarks->principal->comments) ? $remarks->principal->comments : 'Keep up the good work');?></td>
 							</tr>
 
 							<tr>
 								<td><?php _e('Name of Principal', 'educare');?>:</td>
-								<td><?php echo esc_html($remarks->principal->name);?></td>
+								<td><?php echo esc_html(isset($remarks->principal->name) ? $remarks->principal->name : 'Principal');?></td>
 								<td class="remarks_sign"><?php _e('Signature', 'educare');?>:</td>
 								<td>
 									<?php
-									$signature = educare_get_attachment($remarks->principal->signature, true);
-									
-									if ($signature) {
-										echo '<img src="'.esc_url($signature).'" alt="Principal Sign" width="100%"/>';
+									if (isset($remarks->principal->signature) && !empty($remarks->principal->signature)) {
+										$signature = educare_get_attachment($remarks->principal->signature, true);
+										
+										if ($signature) {
+											echo '<img src="'.esc_url($signature).'" alt="Principal Sign" width="100%"/>';
+										}
 									}
 									?>
 								</td>
 								<td class="remarks_sign"><?php _e('Date', 'educare');?>:</td>
-								<td class="remarks_sign"><?php echo esc_html($remarks->principal->date);?></td>
+								<td class="remarks_sign"><?php echo esc_html(isset($remarks->principal->date) ? $remarks->principal->date : date('Y-m-d'));?></td>
 							</tr>
 						</tbody>
 					</table>
@@ -631,7 +742,12 @@ function educare_default_results_card($print = null, $template_details = false, 
 
 		?>
 		<div class="no_print">
+			<?php 
+			// Hide print button for educare_principal role
+			if (!educare_is_principal()) {
+			?>
 			<button onClick="<?php echo esc_js('window.print()');?>" class="print_button"><i class="fa fa-print"></i> <?php _e('Print', 'educare');?></button>
+			<?php } ?>
 			<button id="educare-undo" class="undo-button" onClick="window.location.href = window.location.href;"><i class="fa fa-undo"></i> <?php _e('Search Again', 'educare');?></button>
 		</div>
 		<?php
@@ -741,7 +857,7 @@ add_action( 'educare_results_card_template', 'educare_default_results_card' );
 			$name_class = '';
 			
 			if (educare_check_status('photos') == 'checked') {
-				$Photos = educare_get_attachment($others->Photos);
+				$Photos = isset($others->Photos) ? educare_get_attachment($others->Photos) : educare_get_attachment(null);
 				
 				echo "<div class='student_photos'>
 				<img src='".esc_url($Photos)."' class='img' alt='".esc_attr($print->Name)."'/></center>
@@ -810,7 +926,12 @@ add_action( 'educare_results_card_template', 'educare_default_results_card' );
 
 		?>
 		<div class="no_print">
+			<?php 
+			// Hide print button for educare_principal role
+			if (!educare_is_principal()) {
+			?>
 			<button onClick="<?php echo esc_js('window.print()');?>" class="print_button"><i class="fa fa-print"></i> Print</button>
+			<?php } ?>
 			<button id="educare-undo" class="undo-button" onClick="window.location.href = window.location.href;"><i class="fa fa-undo"></i> Undo</button>
 		</div>
 		<?php

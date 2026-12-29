@@ -1,5 +1,7 @@
 # WordPress.org Compliance Fixes Applied
 
+Historical note: WordPress.org submission and GitHub deployment are no longer used. Current hosting operations run through the cPanel MCP setup. The notes below remain as a record of the June 2025 compliance work.
+
 ## Summary
 
 This document outlines the WordPress.org compliance fixes that have been successfully applied to both educare plugins to prepare them for WordPress.org repository submission.

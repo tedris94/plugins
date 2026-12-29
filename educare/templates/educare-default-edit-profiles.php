@@ -23,54 +23,29 @@ function eduacre_default_edit_profiles($attr) {
             // Load the registration file.
             //require_once( ABSPATH . WPINC . '/registration.php' ); //deprecated since 3.1
 
+            if ( function_exists( 'educare_forced_reset_password_active' ) && educare_forced_reset_password_active( $current_user ) ) {
+              echo '<div class="bg-warning text-dark p-3 mb-4 rounded border border-warning" role="alert"><strong>' . esc_html__( 'Password update required', 'educare' ) . '</strong><br>' . esc_html__( 'You signed in with a temporary password. Set a new password below before using the rest of the site.', 'educare' ) . '</div>';
+            }
+
+            // Form POST is handled in educare_edit_profiles_early_post_handler() (template_redirect) so
+            // wp_set_auth_cookie() runs before any HTML output; shortcode-time cookies were dropped by the browser.
+
             $error = array();
-            /* If profile was saved, update profile. */
-            if ('POST' == $_SERVER['REQUEST_METHOD'] && !empty($_POST['action']) && $_POST['action'] == 'update-user') {
-
-              /* Update user password. */
-              if (!empty($_POST['pass1']) && empty($_POST['pass2'])) {
-                $error[] = __('<div class="bg-danger text-light p-3 mb-5 rounded">Please fill repeat password</div>', 'academia');
-              } else {
-                if ($_POST['pass1'] == $_POST['pass2']) {
-                  wp_update_user(array('ID' => $current_user->ID, 'user_pass' => esc_attr($_POST['pass1'])));
-                } else {
-                  $error[] = __('<div class="bg-danger text-light p-3 mb-5 rounded">The passwords you entered do not match.  Your password was not updated.</div>', 'academia');
+            $flash_key = 'educare_edit_profiles_flash_' . $current_user->ID;
+            $flash     = get_transient( $flash_key );
+            if ( $flash ) {
+              delete_transient( $flash_key );
+              if ( ! empty( $flash['error'] ) ) {
+                $error[] = '<div class="bg-danger text-light p-3 mb-5 rounded">' . esc_html( $flash['error'] ) . '</div>';
+              }
+              if ( ! empty( $flash['errors'] ) && is_array( $flash['errors'] ) ) {
+                foreach ( $flash['errors'] as $msg ) {
+                  $error[] = '<div class="bg-danger text-light p-3 mb-5 rounded">' . esc_html( $msg ) . '</div>';
                 }
               }
-
-              /* Update user information. */
-              if (!empty($_POST['url'])) {
-                wp_update_user(array('ID' => $current_user->ID, 'user_url' => esc_url($_POST['url'])));
-              }
-
-
-              /*
-              // Email
-              if (!empty($_POST['email'])) {
-                if (!is_email(esc_attr($_POST['email'])))
-                  $error[] = __('<div class="bg-danger text-light p-3 mb-5 rounded">The Email you entered is not valid.  please try again.</div>', 'academia');
-                elseif (email_exists(esc_attr($_POST['email'])) != $current_user->ID)
-                  $error[] = __('<div class="bg-danger text-light p-3 mb-5 rounded">This email is already used by another user.  try a different one.</div>', 'academia');
-                else {
-                  wp_update_user(array('ID' => $current_user->ID, 'user_email' => esc_attr($_POST['email'])));
-                }
-              }
-
-              // Name
-              if (!empty($_POST['first-name'])) {
-                // update_user_meta($current_user->ID, 'first_name', esc_attr($_POST['first-name']));
-              }
-              if (!empty($_POST['last-name'])) {
-                // update_user_meta($current_user->ID, 'last_name', esc_attr($_POST['last-name']));
-              }
-              */
-
-              update_user_meta($current_user->ID, 'description', esc_attr($_POST['description']));
-
-              /* Redirect or show msgs so the page will show updated info.*/
-              if (!$error) {
-                echo '<div class="bg-success text-light p-3 mb-5 rounded">' . __('Sucessfully update your profiles', 'academia') . '</div>';
-              }
+            }
+            if ( ! empty( $_GET['educare_profile_updated'] ) ) {
+              echo '<div class="bg-success text-light p-3 mb-5 rounded">' . esc_html__( 'Successfully updated your profile.', 'educare' ) . '</div>';
             }
 
             ?>

@@ -1893,6 +1893,66 @@ p #help:hover {
   display: none;
 }
 
+/* Style check all checkboxes in attendance table headers */
+[class*="educare-check-all-"] {
+  cursor: pointer;
+  transform: scale(1.2);
+  accent-color: #007cba;
+  margin: 5px 0;
+}
+
+[class*="educare-check-all-"]:hover {
+  transform: scale(1.3);
+}
+
+/* Style the attendance table headers with check all */
+.attendance-header {
+  text-align: center;
+  vertical-align: middle;
+  padding: 15px 8px;
+  min-width: 120px;
+}
+
+.attendance-title {
+  font-weight: bold;
+  margin-bottom: 8px;
+  display: block;
+}
+
+.check-all-label {
+  display: block;
+  font-size: 10px;
+  color: #666;
+  margin-top: 4px;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+/* Center the checkbox within its container */
+[class*="educare-check-all-"] {
+  cursor: pointer;
+  transform: scale(1.2);
+  accent-color: #007cba;
+  margin: 8px auto;
+  display: block;
+}
+
+/* Add tooltip styling for better UX */
+[class*="educare-check-all-"] {
+  position: relative;
+}
+
+/* Responsive design for smaller screens */
+@media (max-width: 768px) {
+  [class*="educare-check-all-"] {
+    transform: scale(1.1);
+  }
+  
+  [class*="educare-check-all-"]:hover {
+    transform: scale(1.2);
+  }
+}
+
 .educare-container .flex {
   display: flex;
   gap: 18px;
@@ -1918,4 +1978,791 @@ p #help:hover {
 .educare-container .flex-end {
   align-self: flex-end;
   margin: 4px 0;
+}
+
+/* Profile card styling fixes - add at the end of the file */
+
+/* Fix HR lines in profile edit containers */
+.educare-container .card-body .row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  margin-bottom: 0.75rem !important;
+  padding-bottom: 0.75rem !important;
+  clear: both !important;
+  overflow: hidden !important;
+}
+
+.educare-container .card-body hr,
+.educare-container .card .card-body hr,
+.card .educare-container .card-body hr,
+body .educare-container .card-body hr {
+  margin-top: 1.5rem !important;
+  margin-bottom: 1.5rem !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border: none !important;
+  border-top: 1px solid rgba(13, 83, 86, 0.2) !important;
+  height: 0 !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  display: block !important;
+  width: 100% !important;
+  clear: both !important;
+  float: none !important;
+  position: static !important;
+  z-index: auto !important;
+  overflow: visible !important;
+  visibility: visible !important;
+  opacity: 0.6 !important;
+  color: rgba(13, 83, 86, 0.2) !important;
+  background: none !important;
+  background-color: transparent !important;
+}
+
+/* Ensure rows have proper spacing before HR */
+.educare-container .card-body .row {
+  margin-bottom: 0 !important;
+  padding-bottom: 0.5rem !important;
+}
+
+/* Ensure text elements are never overlapped */
+.educare-container .card-body .row h6,
+.educare-container .card-body .row .text-secondary {
+  position: relative !important;
+  z-index: 10 !important;
+  background: transparent !important;
+}
+
+/* Profile card general improvements */
+.educare-container .card-body {
+  padding: 1.5rem;
+}
+
+.educare-container .card-body .row:last-child {
+  margin-bottom: 0;
+}
+
+/* Hide dashboard buttons specifically in profile cards */
+.educare-container .card-body .btn-primary[href*="admin"],
+.educare-container .card-body .btn-primary[href="/admin"] {
+  display: none !important;
+}
+
+/* Responsive adjustments for profile cards */
+@media (max-width: 768px) {
+  .educare-container .card-body .col-sm-3,
+  .educare-container .card-body .col-sm-9 {
+    margin-bottom: 0.75rem;
+  }
+  
+  .educare-container .card-body hr {
+    margin-top: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+}
+
+/* Additional HR line fixes for profile containers */
+
+/* Ensure all content before HR is properly contained */
+.educare-container .card-body .row + hr {
+  clear: both !important;
+  float: none !important;
+  position: static !important;
+}
+
+/* Force proper flow for all profile field containers */
+.educare-container .card-body .col-sm-3,
+.educare-container .card-body .col-sm-9 {
+  float: none !important;
+  position: relative !important;
+  display: block !important;
+  width: auto !important;
+}
+
+/* Ensure Bootstrap columns work properly in profile cards */
+@media (min-width: 576px) {
+  .educare-container .card-body .col-sm-3 {
+    flex: 0 0 25% !important;
+    max-width: 25% !important;
+  }
+  
+  .educare-container .card-body .col-sm-9 {
+    flex: 0 0 75% !important;
+    max-width: 75% !important;
+  }
+}
+
+/* Prevent any absolute positioning issues */
+.educare-container .card-body * {
+  position: static !important;
+}
+
+.educare-container .card-body {
+  position: relative !important;
+}
+
+/* Force proper line height and spacing for all profile content */
+.educare-container .card-body .row * {
+  line-height: 1.5 !important;
+  vertical-align: top !important;
+}
+
+/* Final fix: Ensure HR never overlaps with text content */
+.educare-container .card-body hr::before,
+.educare-container .card-body hr::after {
+  content: "" !important;
+  display: table !important;
+  clear: both !important;
+}
+
+/* Ensure proper spacing around HR in all contexts */
+.educare-container .card-body hr {
+  box-sizing: border-box !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  border-collapse: separate !important;
+}
+
+/* Override any inherited float or position styles */
+.educare-container .card-body .row,
+.educare-container .card-body .row > *,
+.educare-container .card-body hr {
+  float: none !important;
+  position: static !important;
+}
+
+/* Ensure text content has proper spacing and flow */
+.educare-container .card-body h6,
+.educare-container .card-body .text-secondary {
+  position: static !important;
+  float: none !important;
+  display: block !important;
+  z-index: auto !important;
+  transform: none !important;
+  top: auto !important;
+  left: auto !important;
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+/* Force proper document flow for HR elements */
+.educare-container .card-body hr {
+  font-size: 0 !important;
+  line-height: 0 !important;
+  overflow: visible !important;
+  box-sizing: content-box !important;
+}
+
+/* Restore proper spacing for profile fields */
+.educare-container .card-body .col-sm-3 h6 {
+  margin-bottom: 0.5rem !important;
+  margin-top: 0 !important;
+  color: rgb(13, 83, 86) !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+  display: block !important;
+  clear: both !important;
+  position: relative !important;
+  z-index: 10 !important;
+}
+
+.educare-container .card-body .col-sm-9.text-secondary {
+  padding-bottom: 0.25rem !important;
+  color: #6c757d !important;
+  line-height: 1.4 !important;
+  display: block !important;
+  clear: both !important;
+  word-wrap: break-word !important;
+  position: relative !important;
+  z-index: 10 !important;
+}
+
+/* Ultra-high specificity fix to override Bootstrap HR styles completely */
+.container .educare-container .card-body hr,
+.container .card .educare-container .card-body hr,
+html body .container .educare-container .card-body hr,
+html body .educare-container .card .card-body hr,
+html body .row .col .card .card-body .educare-container hr,
+html body .educare-container .card-body hr[class] {
+  margin: 1.5rem 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-top: 1px solid rgba(13, 83, 86, 0.2) !important;
+  height: 0 !important;
+  width: 100% !important;
+  display: block !important;
+  clear: both !important;
+  float: none !important;
+  position: static !important;
+  background: transparent !important;
+  color: transparent !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+  vertical-align: baseline !important;
+  line-height: 0 !important;
+  font-size: 0 !important;
+  opacity: 0.6 !important;
+}
+
+/* Ensure content before HR is properly spaced */
+.educare-container .card-body .row + hr,
+.educare-container .card-body div + hr,
+.educare-container .card-body p + hr,
+.educare-container .card-body h1 + hr,
+.educare-container .card-body h2 + hr,
+.educare-container .card-body h3 + hr,
+.educare-container .card-body h4 + hr,
+.educare-container .card-body h5 + hr,
+.educare-container .card-body h6 + hr {
+  margin-top: 1.5rem !important;
+  clear: both !important;
+}
+
+/* Force proper document flow around HR */
+.educare-container .card-body hr::before,
+.educare-container .card-body hr::after {
+  content: "" !important;
+  display: table !important;
+  clear: both !important;
+  width: 100% !important;
+  height: 0 !important;
+  line-height: 0 !important;
+}
+
+/* Final protection: Ensure all text content is properly positioned */
+.educare-container .card-body .row .col-sm-3 h6,
+.educare-container .card-body .row .col-sm-9,
+.educare-container .card-body .row h6,
+.educare-container .card-body .row .text-secondary,
+.educare-container .card-body .col-sm-3 h6,
+.educare-container .card-body .col-sm-9.text-secondary {
+  position: relative !important;
+  z-index: 10 !important;
+  display: block !important;
+  clear: both !important;
+  float: none !important;
+  margin-bottom: 0.5rem !important;
+  padding-bottom: 0.25rem !important;
+  background: transparent !important;
+  width: auto !important;
+  min-height: auto !important;
+  line-height: 1.4 !important;
+  overflow: visible !important;
+}
+
+/* Ensure row containers are properly structured */
+.educare-container .card-body .row {
+  position: relative !important;
+  z-index: 5 !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0.5rem !important;
+  clear: both !important;
+  overflow: visible !important;
+  width: 100% !important;
+}
+
+/* Enhanced Secure Signature Management Styles */
+
+.educare-remarks-section {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 20px;
+    margin: 20px 0;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.educare-remarks-section h3 {
+    margin: 0 0 15px 0;
+    color: #23282d;
+    font-size: 18px;
+    font-weight: 600;
+    border-bottom: 2px solid #0073aa;
+    padding-bottom: 8px;
+}
+
+.principal-section {
+    border-left: 4px solid #d63638;
+}
+
+.principal-section h3 {
+    border-bottom-color: #d63638;
+}
+
+.remarks-field {
+    margin-bottom: 15px;
+}
+
+.remarks-field label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 5px;
+    color: #23282d;
+}
+
+.remarks-field input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+    transition: border-color 0.2s ease;
+}
+
+.remarks-field input:focus {
+    border-color: #0073aa;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(0, 115, 170, 0.1);
+}
+
+.remarks-field.disabled-field input {
+    background-color: #f9f9f9;
+    color: #666;
+    cursor: not-allowed;
+}
+
+.educare-secure-signature {
+    background: #f8f9fa;
+    border: 1px solid #e1e5e9;
+    border-radius: 6px;
+    padding: 15px;
+    margin-top: 15px;
+}
+
+.educare-secure-signature.disabled-field {
+    background: #f5f5f5;
+    opacity: 0.7;
+}
+
+.signature-preview {
+    min-height: 80px;
+    background: #fff;
+    border: 2px dashed #ddd;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 10px 0;
+    padding: 10px;
+}
+
+.signature-preview img {
+    max-width: 150px;
+    max-height: 75px;
+    object-fit: contain;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+.signature-controls {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.educare-secure-signature-btn {
+    background: #0073aa;
+    border-color: #0073aa;
+    color: white;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background-color 0.2s ease;
+}
+
+.educare-secure-signature-btn:hover {
+    background: #005a87;
+    border-color: #005a87;
+}
+
+.educare-signature-remove {
+    background: #d63638;
+    border-color: #d63638;
+    color: white;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background-color 0.2s ease;
+}
+
+.educare-signature-remove:hover {
+    background: #b32d2e;
+    border-color: #b32d2e;
+}
+
+.signature-disabled {
+    color: #666;
+    font-style: italic;
+    background: #fff3cd;
+    border: 1px solid #ffeaa7;
+    padding: 8px 12px;
+    border-radius: 4px;
+    margin: 10px 0;
+}
+
+.access-notice {
+    background: #fff3cd;
+    border: 1px solid #ffeaa7;
+    padding: 12px 15px;
+    margin-bottom: 15px;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.access-notice strong {
+    color: #856404;
+}
+
+.upload-loading {
+    display: inline-block;
+    padding: 4px 8px;
+    background: #0073aa;
+    color: white;
+    border-radius: 3px;
+    font-size: 12px;
+    margin-left: 10px;
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.5; }
+    100% { opacity: 1; }
+}
+
+/* Role-based styling */
+.principal-only {
+    position: relative;
+}
+
+.principal-only::before {
+    content: "Principal Only";
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    background: #d63638;
+    color: white;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.exam-officer-only {
+    position: relative;
+}
+
+.exam-officer-only::before {
+    content: "Exam Officer Only";
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    background: #28a745;
+    color: white;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+/* Publishing controls */
+.publish-restrictions-notice {
+    background: #e7f3ff;
+    border: 1px solid #72aee6;
+    border-radius: 4px;
+    padding: 12px 15px;
+    margin: 15px 0;
+    color: #0073aa;
+}
+
+.publish-restrictions-notice strong {
+    display: block;
+    margin-bottom: 5px;
+}
+
+/* Security indicators */
+.security-indicator {
+    display: inline-block;
+    background: #28a745;
+    color: white;
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    margin-left: 8px;
+    font-weight: 600;
+}
+
+.security-indicator.restricted {
+    background: #d63638;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+    .educare-remarks-section {
+        padding: 15px;
+        margin: 15px 0;
+    }
+    
+    .signature-controls {
+        flex-direction: column;
+        gap: 8px;
+    }
+    
+    .educare-secure-signature-btn,
+    .educare-signature-remove {
+        width: 100%;
+        text-align: center;
+    }
+    
+    .signature-preview {
+        min-height: 60px;
+    }
+    
+    .remarks-field input {
+        font-size: 16px; /* Prevent zoom on iOS */
+    }
+}
+
+/* Fine-grained Access Control Styles for Results Management */
+.view_results .button.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background-color: #ccc !important;
+    color: #666 !important;
+    pointer-events: none;
+    text-decoration: none;
+    border: 1px solid #999 !important;
+}
+
+.view_results .button.disabled.error {
+    background-color: #f8d7da !important;
+    color: #721c24 !important;
+    border-color: #f5c6cb !important;
+    opacity: 0.6;
+}
+
+.access-denied-notice {
+    background-color: #fff3cd;
+    border: 1px solid #ffeaa7;
+    color: #856404;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    margin: 4px 0;
+    text-align: center;
+}
+
+.access-denied-notice.error {
+    background-color: #f8d7da;
+    border-color: #f5c6cb;
+    color: #721c24;
+}
+
+.capability-info {
+    font-size: 11px;
+    color: #666;
+    font-style: italic;
+    margin-top: 2px;
+}
+
+/* Result Management Security Indicators */
+.result-access-restricted {
+    position: relative;
+}
+
+.result-access-restricted::after {
+    content: "🔒";
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    font-size: 10px;
+    opacity: 0.7;
+}
+
+/* Individual Student Publish Button Styles */
+.publish-student-cell {
+    text-align: center;
+    vertical-align: middle;
+}
+
+.publish-single {
+    background-color: #2271b1;
+    color: #fff;
+    border-color: #2271b1;
+    padding: 5px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.publish-single:hover:not(:disabled) {
+    background-color: #135e96;
+    border-color: #135e96;
+}
+
+.publish-single:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.educare_button.published {
+    background-color: #00a32a;
+    color: #fff;
+    border-color: #00a32a;
+    padding: 5px 12px;
+    font-size: 12px;
+    cursor: default;
+}
+
+.educare_button.published:hover {
+    background-color: #008a20;
+    border-color: #008a20;
+}
+
+/* Publish All Button Styles */
+.publish-all-cell {
+    text-align: center;
+    vertical-align: middle;
+}
+
+.publish-all {
+    background-color: #d63638;
+    color: #fff;
+    border-color: #d63638;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.publish-all:hover:not(:disabled) {
+    background-color: #b32d2e;
+    border-color: #b32d2e;
+}
+
+.publish-all:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Rattings Table Responsive Styles for Mobile */
+.rattings-table-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 15px 0;
+}
+
+.rattings-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.rattings-table input[type="text"] {
+    min-width: 60px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Mobile Responsive Design for Rattings */
+@media (max-width: 768px) {
+    .rattings-table-wrapper {
+        overflow-x: auto;
+        margin: 10px 0;
+        border: 1px solid rgba(13,83,86,0.1);
+        border-radius: 4px;
+    }
+    
+    .rattings-table {
+        min-width: 100%;
+        display: table;
+    }
+    
+    .rattings-table thead th {
+        font-size: 14px;
+        padding: 10px 6px;
+        white-space: nowrap;
+    }
+    
+    .rattings-table tbody td {
+        padding: 8px 6px;
+        font-size: 14px;
+    }
+    
+    .rattings-table td:first-child {
+        width: 40px;
+        min-width: 40px;
+    }
+    
+    .rattings-table td:nth-child(2) {
+        min-width: 150px;
+        max-width: 200px;
+        word-wrap: break-word;
+    }
+    
+    .rattings-table .rattings-status {
+        min-width: 100px;
+        width: auto;
+    }
+    
+    .rattings-table input[type="text"] {
+        font-size: 16px !important; /* Prevent zoom on iOS */
+        padding: 8px;
+        width: 100%;
+        min-width: 80px;
+        box-sizing: border-box;
+        border: 1px solid rgba(0,0,0,.18) !important;
+        border-radius: 4px;
+        background-color: rgba(255, 255, 255, 0.9) !important;
+    }
+    
+    .rattings-table input[type="text"]:focus {
+        outline: none;
+        border-color: #2271b1 !important;
+        box-shadow: 0 0 0 1px #2271b1;
+    }
+}
+
+/* Extra small devices (phones in portrait, less than 576px) */
+@media (max-width: 576px) {
+    .rattings-table-wrapper {
+        margin: 10px -10px;
+        border-radius: 0;
+    }
+    
+    .rattings-table thead th {
+        font-size: 12px;
+        padding: 8px 4px;
+    }
+    
+    .rattings-table tbody td {
+        padding: 6px 4px;
+        font-size: 12px;
+    }
+    
+    .rattings-table td:first-child {
+        width: 35px;
+        min-width: 35px;
+    }
+    
+    .rattings-table td:nth-child(2) {
+        min-width: 120px;
+        font-size: 12px;
+    }
+    
+    .rattings-table .rattings-status {
+        min-width: 90px;
+    }
+    
+    .rattings-table input[type="text"] {
+        font-size: 16px !important; /* Keep 16px to prevent iOS zoom */
+        padding: 6px;
+        min-width: 70px;
+    }
 }

@@ -77,7 +77,12 @@ function educare_default_search_form($print = null, $template_details = false, $
 					?>
 					<div class="fixbd-flex banner">
 						<div>
-							<img src="<?php echo esc_url(educare_get_attachment($banner->logo1, 'logo1'))?>">
+							<?php
+							$educare_banner_logo1 = educare_get_attachment( $banner->logo1, 'logo1' );
+							if ( $educare_banner_logo1 ) {
+								echo '<img src="' . esc_url( $educare_banner_logo1 ) . '" alt="">';
+							}
+							?>
 						</div>
 						<div class="title">
 							<h1><?php echo esc_html($banner->title)?></h1>
@@ -86,7 +91,12 @@ function educare_default_search_form($print = null, $template_details = false, $
 							<p class="sub-title"><?php echo esc_html($banner->subtitle3)?></p>
 						</div>
 						<div>
-							<img src="<?php echo esc_url(educare_get_attachment($banner->logo2, 'logo2'))?>">
+							<?php
+							$educare_banner_logo2 = educare_get_attachment( $banner->logo2, 'logo2' );
+							if ( $educare_banner_logo2 ) {
+								echo '<img src="' . esc_url( $educare_banner_logo2 ) . '" alt="">';
+							}
+							?>
 						</div>
 					</div>
 					<?php
@@ -157,7 +167,7 @@ function educare_default_search_form($print = null, $template_details = false, $
               if ($re_captcha == 'checked') {
                 $site_key = educare_check_status('site_key');
                 
-                if ( current_user_can( 'manage_options' ) and empty($site_key)) {
+                if ( educare_can_access_comprehensive_filters() and empty($site_key)) {
                   echo educare_show_msg(
                     sprintf(
                       __(

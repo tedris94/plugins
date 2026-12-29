@@ -182,4 +182,71 @@
 .remarks table tr:nth-child(4) td:nth-child(2) {
     font-style: italic;
     line-height: 1.5;
+}
+
+/* Mobile Responsive Styles for Signatures - Override inline styles and !important rules */
+@media screen and (max-width: 768px) {
+	/* Override inline styles and !important rules for signature images on mobile */
+	/* Use very specific selectors to override inline styles */
+	table.remarks td img.signature-image,
+	table.remarks td img[alt*="Signature"],
+	table.remarks td img[alt*="signature"],
+	table.remarks td img[alt*="Class Teacher Signature"],
+	table.remarks td img[alt*="Master/Mistress Signature"],
+	table.remarks td img[alt*="Head of School Signature"],
+	table.remarks td img[alt*="Principal Signature"],
+	.remarks table td img.signature-image,
+	.remarks table td img[alt*="Signature"],
+	.remarks table td img[alt*="signature"],
+	.remarks table td img[alt*="Class Teacher Signature"],
+	.remarks table td img[alt*="Master/Mistress Signature"],
+	.remarks table td img[alt*="Head of School Signature"],
+	.remarks table td img[alt*="Principal Signature"] {
+		width: 120px !important;
+		min-width: 120px !important;
+		max-width: 150px !important;
+		height: auto !important;
+		display: block !important;
+		margin: 8px auto !important;
+		border: 2px solid #333 !important;
+		border-radius: 4px !important;
+		background: #fff !important;
+		padding: 4px !important;
+		box-shadow: 0 2px 8px rgba(0,0,0,0.15) !important;
+	}
+	
+	/* Target signature cells more specifically for better browser compatibility */
+	/* Class teacher signature is in 3rd row, 4th column */
+	table.remarks tr:nth-child(3) td:nth-child(4),
+	.remarks table tr:nth-child(3) td:nth-child(4) {
+		width: auto !important;
+		min-width: 140px !important;
+		padding: 12px !important;
+		text-align: center !important;
+		vertical-align: middle !important;
+	}
+	
+	/* Head of School (principal) signature is in 5th row, 4th column */
+	table.remarks tr:nth-child(5) td:nth-child(4),
+	.remarks table tr:nth-child(5) td:nth-child(4) {
+		width: auto !important;
+		min-width: 140px !important;
+		padding: 12px !important;
+		text-align: center !important;
+		vertical-align: middle !important;
+	}
+	
+	/* Adjust table layout for better mobile display */
+	table.remarks,
+	.remarks table {
+		font-size: 14px !important;
+		width: 100% !important;
+	}
+	
+	table.remarks td,
+	.remarks table td {
+		padding: 10px 8px !important;
+		word-break: break-word !important;
+		white-space: normal !important;
+	}
 } 

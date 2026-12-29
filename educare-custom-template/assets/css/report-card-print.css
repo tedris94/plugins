@@ -1,159 +1,471 @@
-/* Print styles that match screen display exactly */
+/* Print styles — BOS report card: start at top of page, no clipping from scale/overflow */
 
 @media print {
+    /* One @page definition; invalid margin:auto breaks layout in Chrome print */
+    /* L/R 5mm: printable width ≈ 200mm. Tighter top/bottom than before so dense RTL cards fit one sheet when printing. */
     @page {
         size: A4;
-        margin: 0;
+        margin: 5mm 4mm 6mm 4mm;
     }
-    
-    @page bos-report-card {
-        size: A4;
-        padding: 5mm;
-        margin: 20px auto;
-    }
-    
-    body {
-        page: bos-report-card;
-        margin: 0;
-        padding: 0;
-        background: white;
-        font-family: Arial, sans-serif;
-        height: 100% !important;
-        max-height: 100% !important;
-        overflow: hidden !important;
-    }
-    
+
+    /* Do not use a separate named page with different margins (avoids inconsistent engines) */
     html {
-        height: 100% !important;
-        max-height: 100% !important;
-        overflow: hidden !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
     }
-    
+
+    body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: white !important;
+        font-family: var(--ect-report-font-stack, 'DejaVu Sans Condensed', 'DejaVu Sans', 'Free Sans', Tahoma, sans-serif) !important;
+        font-size: var(--ect-report-font-size, 12px) !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        width: 100% !important;
+        min-width: 100% !important;
+        max-width: 100% !important;
+    }
+
     /* Force background colors to print */
     * {
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
         color-adjust: exact !important;
     }
-    
-    /* Main container - optimized for single page */
-    .result_body {
-        width: 210mm;
-        max-height: 297mm;
-        padding: 0;
-        margin:0;
+    html, body, table, tr, td, th {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Main card: natural height only (screen CSS uses min-height:297mm — must not force a blank sheet in Edge/mobile print) */
+    .result_body,
+    .result_body.rtl-layout {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
+        max-height: none !important;
+        padding: 0 !important;
+        margin: 0 auto !important;
         background: white;
         box-sizing: border-box;
-        box-shadow: none;
-        overflow: hidden;
-        transform-origin: top center;
+        box-shadow: none !important;
+        overflow: visible !important;
+        transform: none !important;
+        page-break-after: auto !important;
+        page-break-inside: auto;
+    }
+
+    /* Watermark: keep behind content; encourage printing (enable “Background graphics” if missing) */
+    .result_body.ect-result-watermark {
+        position: relative !important;
+        isolation: isolate;
+    }
+
+    .result_body.ect-result-watermark::before {
+        content: "" !important;
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background-image: var(--ect-watermark-img, none) !important;
+        background-repeat: no-repeat !important;
+        background-position: center 40% !important;
+        background-size: clamp(120px, 55%, 380px) auto !important;
+        opacity: 0.12 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .result_body.ect-result-watermark > .results-container {
+        position: relative !important;
+        z-index: 1 !important;
+    }
+
+    /* Screen/browser print: keep using ::before; hide PDF-only wrapper */
+    .result_body .ect-pdf-watermark-wrap {
+        display: none !important;
+    }
+
+    /*
+     * Dompdf: no var() on ::before; use <img>. Flex justify-content on abs-pos boxes is unreliable;
+     * RTL (rtl-layout) can also shift flex/text alignment — force LTR on the band and center with
+     * absolute + translate. Wrap is full height so top:% is vs whole card; logo center at 40%.
+     */
+    body.ect-pdf-dompdf .result_body.ect-result-watermark .ect-pdf-watermark-wrap {
+        display: block !important;
+        position: absolute !important;
+        left: 0 !important;
+        right: 0 !important;
+        top: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        direction: ltr !important;
+        z-index: 0 !important;
+        pointer-events: none !important;
+        overflow: visible !important;
+    }
+
+    body.ect-pdf-dompdf .result_body.ect-result-watermark .ect-pdf-watermark-only {
+        display: block !important;
+        position: absolute !important;
+        left: 50% !important;
+        top: 40% !important;
+        transform: translate(-50%, -50%) !important;
+        width: 55% !important;
+        max-width: 380px !important;
+        min-width: 120px !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        opacity: 0.12 !important;
+        pointer-events: none !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
     }
 
     .results-container {
-        width: 100%;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        position: static !important;
+        top: auto !important;
+        left: auto !important;
     }
 
-    /* Banner and Header Styling - same as screen */
+    /* Banner — flush to top, no extra band of whitespace */
+    .bos-banner {
+        margin: 0 !important;
+        padding: 0 !important;
+        line-height: 0;
+    }
+
     .bos-banner img {
         width: 100%;
         height: auto;
+        max-height: 24mm;
+        object-fit: contain;
+        object-position: top center;
     }
 
     .school-address {
-        font-size: 9pt;
-        margin: 3mm 0;
-        margin-top: 2px;
-        margin-bottom: 30px;
+        font-size: 9.5pt;
+        margin: 0 !important;
+        padding: 0.5mm 0 2px;
         text-align: center;
     }
 
-    hr {
-        margin-top: -30px !important;
-       
+    /*
+     * Dompdf substitutes Times/Arial with core PDF fonts that lack ★ (U+2605) and ✓ (U+2713);
+     * bundled DejaVu Sans includes them. body.ect-pdf-dompdf is only on PDF HTML from the emailer.
+     * Whole .school-address: contact line is often one field (subtitle1) with literal ★ — no .ect-address-star spans.
+     */
+    body.ect-pdf-dompdf .school-address,
+    body.ect-pdf-dompdf .school-address p {
+        font-family: 'DejaVu Sans', DejaVu Sans, sans-serif !important;
     }
 
-    /* Table Styling - optimized for single page */
+    body.ect-pdf-dompdf .ect-address-star {
+        font-family: 'DejaVu Sans', DejaVu Sans, sans-serif !important;
+    }
+
+    body.ect-pdf-dompdf .skills table.skills-table td.skills-score-cell {
+        font-family: 'DejaVu Sans', DejaVu Sans, sans-serif !important;
+    }
+
+    hr {
+        margin: -4px 0 2px !important;
+    }
+
+    .bos-legacy-results .school-address {
+        padding: 0 0 2px !important;
+    }
+
+    .results-container.bos-legacy-results,
+    .results-container.bos-legacy-results * {
+        font-family: "Times New Roman", Times, serif !important;
+    }
+
+    /* BOS legacy: grade-sheet column header row (S/N, Subjects, CA..., Remarks) */
+    .results-container.bos-legacy-results .grade-sheet table tr:nth-child(2) td {
+        font-size: 10px !important;
+        font-weight: 700 !important;
+    }
+
+    /* BOS legacy: compact skills/rating text for single-page print */
+    .results-container.bos-legacy-results .skills table,
+    .results-container.bos-legacy-results .skills table th,
+    .results-container.bos-legacy-results .skills table td,
+    .results-container.bos-legacy-results .skills .skills-table td.skills-score,
+    .results-container.bos-legacy-results .skills .skills-table td.skills-score-cell {
+        font-size: 10px !important;
+    }
+
+    .bos-legacy-results hr {
+        margin: -6px 0 0 !important;
+    }
+
+    .header,
+    .student-details-wrapper {
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+        padding-top: 0 !important;
+    }
+
+    /* Table Styling */
     table {
         width: 100%;
         border-collapse: collapse;
-        margin-bottom: 1.5mm;
+        margin-bottom: 1mm;
     }
 
+    /* Match report-card-style.css (screen /results card) — avoid !important so section rules can differ */
     td {
         border: 1px solid #000;
-        padding: 1px 2px;
-        font-size: 8.5pt !important;
+        padding: 2px 3px;
+        font-size: 9.5pt;
         line-height: 1.2;
     }
 
-    /* Header Cells - optimized for single page */
     td[style*="background-color"] {
         background-color: #573b8a !important;
         color: #fff !important;
-        font-size: 10pt;
-        padding: 2px;
+        font-size: 11pt;
+        padding: 3px;
+        background-image: none !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
     }
 
-    /* Student Details Table - optimized for single page */
+    td[style*="background-color: #f0f0f0"],
+    .grading-key td[style*="background-color: #f0f0f0"] {
+        background-color: #f0f0f0 !important;
+        color: #000 !important;
+        background-image: none !important;
+    }
+
     .student-details-table {
-        margin-bottom: 3mm;
+        margin-bottom: 1.5mm;
         border-collapse: collapse;
         max-width: 100%;
-        margin-top: -10px !important;
+        margin-top: 0 !important;
+        table-layout: auto;
     }
 
     .student-details-table td {
-        padding: 2px 3px;
+        padding: 2px 4px;
         height: auto;
-        white-space: nowrap;
-        max-width: 200px;
-        font-size: 9pt;
-        line-height: 1;
+        white-space: normal;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+        line-height: 1.1;
     }
 
-    /* Reduce width of column 1 */
-    .student-details-table td:nth-child(1) {
-        max-width: 1%;
-        width: 1%;
-        break-word: break-all;
-    }
-
-    /* Reduce width of column 5 */
+    .student-details-table td:nth-child(1),
+    .student-details-table td:nth-child(3),
     .student-details-table td:nth-child(5) {
-        max-width: 1%;
-        width: 1%;
-        break-word: break-all;
+        width: 14%;
+        max-width: 14%;
+        font-weight: 600;
     }
 
-    /* Allow word wrapping for the last row */
+    .student-details-table td:nth-child(2),
+    .student-details-table td:nth-child(4),
+    .student-details-table td:nth-child(6) {
+        width: 16%;
+        max-width: 16%;
+    }
+
     .student-details-table tr:last-child td {
         white-space: normal;
         word-wrap: break-word;
         word-break: break-word;
     }
 
-    /* Expand photo cell to make it more visible */
     .student-details-table td[colspan="2"] {
         width: fit-content;
         min-width: fit-content;
         max-width: fit-content;
     }
 
+    .student-details-table td:last-child {
+        width: 85px;
+        min-width: 85px;
+    }
+
     .student-details-table img {
-        width: 80px;
-        height: 80px;
+        width: 72px;
+        height: 72px;
         object-fit: contain;
     }
 
-    /* Grade Sheet - optimized for single page */
-    .grade-sheet {
-        margin-bottom: 3mm;
+    .bos-legacy-student-details-text .bos-legacy-result-sheet-title {
+        width: 100%;
+        margin: 0 0 4px 0 !important;
+        padding: 0;
+        font-family: 'Times New Roman', Times, serif;
+        font-size: 11pt;
+        font-weight: bold;
+        line-height: 1.25;
+        text-align: center;
+        text-align-last: center;
+        text-justify: auto;
     }
-    
-    .grade-sheet table {
-        margin-top: -8px;
+
+    .bos-legacy-student-details-text .bos-legacy-result-sheet-title--hmis-oneline span[dir="rtl"],
+    .bos-legacy-student-details-text .bos-legacy-result-sheet-title--hmis-oneline span[dir="ltr"] {
+        display: inline;
+        font-size: 11pt;
+        font-weight: bold;
+        line-height: 1.3;
+        text-align: center;
+        text-align-last: center;
+    }
+
+    /*
+     * BOS legacy student row: Dompdf does not lay out flex reliably — the text column
+     * can collapse to zero width and push the photo below. Use table layout for print/PDF.
+     */
+    .bos-legacy-student-details-wrap {
+        display: table !important;
+        table-layout: auto !important;
+        width: 100% !important;
+        border-collapse: separate !important;
+        border-spacing: 8px 0 !important;
+        font-family: 'Times New Roman', Times, serif;
         font-size: 8pt;
-        margin-bottom: 1mm;
+        line-height: 1.2;
+        margin-top: 0 !important;
+        margin-bottom: 0.5mm;
+    }
+
+    .bos-legacy-student-details-text {
+        display: table-cell !important;
+        width: auto !important;
+        vertical-align: top !important;
+        flex: none !important;
+        min-width: 0;
+        text-align: justify;
+        text-justify: inter-word;
+    }
+
+    .bos-legacy-line {
+        display: block;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        text-align: justify;
+        text-justify: inter-word;
+    }
+
+    .bos-legacy-line--fields {
+        margin-top: 0.15em;
+        text-align-last: start;
+    }
+
+    .bos-legacy-line--fields .bos-legacy-pair {
+        display: inline;
+        margin-right: 0.55em;
+    }
+
+    .bos-legacy-pair {
+        display: inline;
+    }
+
+    .bos-legacy-label {
+        font-weight: 700;
+    }
+
+    .bos-legacy-value {
+        font-weight: 400;
+    }
+
+    .bos-legacy-student-photo {
+        display: table-cell !important;
+        width: 86px !important;
+        max-width: 86px !important;
+        min-width: 86px !important;
+        white-space: nowrap !important;
+        vertical-align: middle !important;
+        text-align: center !important;
+        flex-shrink: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        background: transparent !important;
+        box-sizing: border-box !important;
+        box-shadow: none !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Match /results: report-card-style.css .bos-legacy-student-photo img (80×80, contain) */
+    .bos-legacy-student-photo img {
+        display: block !important;
+        width: 80px !important;
+        height: 80px !important;
+        max-width: 80px !important;
+        max-height: 80px !important;
+        margin: 0 auto !important;
+        object-fit: contain !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+    }
+
+    .grade-sheet {
+        margin-bottom: 1.5mm;
+    }
+
+    .result_body.rtl-layout .grade-sheet {
+        margin-top: -3mm !important; /* Match screen: tighter gap above grade sheet */
+    }
+
+    .grade-sheet table {
+        margin-top: 0;
+        font-size: 6.5pt;
+        margin-bottom: 0.25mm;
+    }
+
+    /* BOS: Grade Sheet title + skills category row — same banner */
+    .result_body:not(.rtl-layout) .grade-sheet table tr:first-child td,
+    .result_body:not(.rtl-layout) .skills .skills-table tr:first-child td {
+        background-color: #573b8a !important;
+        color: #fff !important;
+        text-align: center !important;
+        font-weight: 700 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .result_body:not(.rtl-layout) .grade-sheet table tr:first-child td {
+        text-transform: uppercase;
+    }
+
+    /* Dompdf: :not() can be ignored — duplicate without it so PDF matches browser print */
+    .result_body .grade-sheet table tr:first-child td,
+    .result_body .skills .skills-table tr:first-child td {
+        background-color: #573b8a !important;
+        color: #fff !important;
+        text-align: center !important;
+        font-weight: 700 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .result_body .grade-sheet table tr:first-child td {
+        text-transform: uppercase;
     }
 
     .grade-sheet td {
@@ -161,15 +473,14 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        line-height: 1;
-        font-size: 7pt;
     }
 
     .grade-sheet table tr:nth-child(2) td {
         font-size: 7pt;
         padding: 1px;
-        text-align: center;
+        text-align: left !important;
         vertical-align: top;
+        white-space: normal;
     }
 
     .grade-sheet table td:nth-child(2) {
@@ -179,15 +490,36 @@
 
     .grade-sheet table td:nth-child(n+3) {
         min-width: 30px;
-        text-align: center;
+        text-align: left;
     }
 
-    /* Skills Section - optimized for single page with horizontal alignment */
+    .grade-sheet table tr:nth-child(n+3) td {
+        text-align: left !important;
+        white-space: normal;
+    }
+
+    .skills .skills-table td.skills-item {
+        text-transform: capitalize;
+    }
+
+    .skills .skills-table td.skills-sn,
+    .skills .skills-table th.skills-sn,
+    .skills .skills-table td.skills-label,
+    .skills .skills-table th.skills-label {
+        text-align: left !important;
+    }
+
     .skills {
-        margin-top: 3px;
-        margin-bottom: 2mm;
+        margin-top: 0 !important;
+        margin-bottom: 1mm !important;
         width: 100%;
         clear: both;
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        gap: 10px;
+        box-sizing: border-box;
     }
 
     .skills-category {
@@ -201,50 +533,166 @@
     }
 
     .skills table {
-        width: 100%;
-        font-size: 7.5pt;
-        margin-bottom: 1mm;
+        font-size: 9.5pt;
+        margin-bottom: 0.5mm;
         margin-left: 0;
         margin-right: 0;
     }
 
+    .skills table.skills-table {
+        flex: 1 1 0;
+        width: 0 !important;
+        min-width: 0 !important;
+        max-width: none !important;
+    }
+
+    /*
+     * Dompdf does not lay out flex children like browsers; flex + width:0 collapses skills tables
+     * to a hairline (vertical letter stacking). body.ect-pdf-dompdf is only set on PDF HTML.
+     */
+    body.ect-pdf-dompdf .result_body .skills {
+        display: block !important;
+        width: 100% !important;
+    }
+
+    body.ect-pdf-dompdf .result_body .skills table.skills-table {
+        float: left !important;
+        display: table !important;
+        flex: none !important;
+        width: 48% !important;
+        min-width: 120px !important;
+        max-width: 49% !important;
+        box-sizing: border-box !important;
+        margin-right: 2% !important;
+        margin-bottom: 2mm !important;
+    }
+
+    body.ect-pdf-dompdf .result_body .skills table.skills-table:nth-of-type(2n) {
+        margin-right: 0 !important;
+    }
+
+    body.ect-pdf-dompdf .result_body .skills::after {
+        content: "" !important;
+        display: table !important;
+        clear: both !important;
+    }
+
+    .result_body .skills table.skills-table {
+        table-layout: fixed !important;
+    }
+
+    .result_body .skills table.skills-table col.skills-col-sn {
+        width: 12% !important;
+    }
+
+    .result_body .skills table.skills-table col.skills-col-label {
+        width: 46% !important;
+    }
+
+    .result_body .skills table.skills-table td.skills-sn,
+    .result_body .skills table.skills-table th.skills-sn {
+        width: 12% !important;
+        padding-left: 6px !important;
+        padding-right: 6px !important;
+    }
+
+    .result_body .skills table.skills-table td.skills-label,
+    .result_body .skills table.skills-table th.skills-label {
+        width: 46% !important;
+    }
+
+    .result_body .skills table.skills-table col.skills-col-score {
+        width: 8% !important;
+    }
+
+    .result_body .skills table.skills-table td.skills-score,
+    .result_body .skills table.skills-table th.skills-score,
+    .result_body .skills table.skills-table td.skills-score-cell {
+        width: 8% !important;
+        min-width: 0 !important;
+        box-sizing: border-box;
+    }
+
+    .result_body.rtl-layout .skills table.skills-table {
+        table-layout: fixed !important;
+    }
+
+    .result_body.rtl-layout .skills table.skills-table col.skills-col-sn {
+        width: 12% !important;
+    }
+
+    .result_body.rtl-layout .skills table.skills-table col.skills-col-label {
+        width: 46% !important;
+    }
+
+    .result_body.rtl-layout .skills table.skills-table col.skills-col-score {
+        width: 8% !important;
+    }
+
+    .result_body.rtl-layout .skills table.skills-table td.skills-sn,
+    .result_body.rtl-layout .skills table.skills-table th.skills-sn {
+        width: 12% !important;
+        padding-left: 6px !important;
+        padding-right: 6px !important;
+    }
+
+    .result_body.rtl-layout .skills table.skills-table td.skills-label,
+    .result_body.rtl-layout .skills table.skills-table th.skills-label {
+        width: 46% !important;
+    }
+
+    .result_body.rtl-layout .skills table.skills-table td.skills-score,
+    .result_body.rtl-layout .skills table.skills-table td.skills-score-cell {
+        width: 8% !important;
+        min-width: 0 !important;
+        box-sizing: border-box;
+    }
+
+    /* Float clearfix not needed when printing; empty table can confuse pagination in Edge */
     .skills::after {
-        content: "";
-        display: table;
-        clear: both;
+        content: none !important;
+        display: none !important;
     }
 
     .skills tr td {
-        font-size: 7pt;
+        font-size: 9pt;
         text-align: left;
-        padding: 1px 2px;
-        line-height: 1;
+        padding: 2px 4px;
+        line-height: 1.15;
     }
 
-    /* Overview Section - optimized for single page */
+    .skills tr th {
+        font-size: 9.5pt;
+        text-align: left;
+        padding: 2px 4px;
+        line-height: 1.15;
+    }
+
     .overview {
-        margin-bottom: 3mm;
+        margin-bottom: 1mm;
     }
 
     .overview table {
         width: 100%;
-        margin-bottom: 1.5mm;
+        margin-bottom: 0.5mm;
     }
 
     .overview td {
-        padding: 1px 3px;
-        font-size: 8.5pt;
+        padding: 2px 4px;
+        font-size: 9.5pt;
         font-weight: normal;
     }
 
     .overview td[colspan="6"] {
-        font-size: 10pt;
-        padding: 2px;
+        font-size: 11pt;
+        padding: 3px;
         background-color: #573b8a !important;
         color: #fff !important;
+        background-image: none !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
     }
 
-    /* Ensure QUICK OVERVIEW header has proper styling */
     .overview td[style*="background-color: #573b8a"] {
         background-color: #573b8a !important;
         color: #fff !important;
@@ -252,20 +700,35 @@
         text-align: center !important;
     }
 
-    /* Grading Key Section - optimized for single page */
     .grading-key {
-        margin-bottom: 3mm;
+        margin-bottom: 1.5mm !important;
+    }
+
+    .grading-key--text-block {
+        margin: 1px 0 1.5mm 0 !important;
+        padding: 0 !important;
+    }
+
+    .grading-key--text-block .grading-key-inline-body {
+        margin: 0;
+        padding: 0;
+        font-family: 'Times New Roman', Times, serif;
+        font-size: 8.5pt;
+        line-height: 1.25;
+        font-weight: bold;
+        text-align: left;
+        color: #000 !important;
     }
 
     .grading-key table {
         width: 100%;
-        margin-bottom: 1.5mm;
-        font-size: 8.5pt;
+        margin-bottom: 0.5mm;
+        font-size: 9.5pt;
     }
 
     .grading-key td {
-        padding: 1px 3px;
-        font-size: 8pt;
+        padding: 2px 4px;
+        font-size: 9pt;
         text-align: left;
         border: 1px solid #000;
     }
@@ -275,8 +738,8 @@
         color: #fff !important;
         font-weight: bold !important;
         text-align: center !important;
-        font-size: 10pt;
-        padding: 2px;
+        font-size: 11pt;
+        padding: 3px;
     }
 
     .grading-key td[style*="background-color: #f0f0f0"] {
@@ -286,26 +749,187 @@
         text-align: center !important;
     }
 
-    /* Remarks Section - optimized for single page */
     .remarks {
-        margin-bottom: 3mm;
+        margin-bottom: 1.5mm !important;
     }
 
     .remarks table {
         width: 100%;
-        font-size: 8.5pt;
+        font-size: 9.5pt;
     }
 
     .remarks td {
-        padding: 3px 4px;
-        font-size: 9pt;
+        padding: 2px 4px;
+        font-size: 9.5pt;
     }
 
     .remarks td:first-child {
-        font-weight: bold;
+        font-weight: 700;
     }
 
-    /* Image Styling - same as screen */
+    .remarks table td:not(:first-child) {
+        font-weight: 400;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-dotted-comment {
+        font-weight: 400;
+    }
+
+    /* BOS legacy text remarks (no table) */
+    .remarks--legacy-text-layout {
+        font-family: 'Times New Roman', Times, serif;
+        font-size: 9.5pt;
+        line-height: 1.35;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-dotted-line {
+        margin-bottom: 0.35em;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-dotted-rule-bar {
+        border-bottom-color: #000 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-dotted-block {
+        margin-bottom: 0.5rem !important;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-signatures {
+        margin-top: 1mm;
+        gap: 4mm;
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: flex-start !important;
+        direction: rtl !important;
+    }
+
+    /* English comments: physical left; bilingual labels stay on the right (RTL row) */
+    .remarks--legacy-text-layout .remarks-legacy-dotted-text-row {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: flex-end !important;
+        direction: rtl !important;
+        text-align: left !important;
+        width: 100% !important;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-dotted-label,
+    .remarks--legacy-text-layout .remarks-legacy-dotted-label--stack {
+        flex-shrink: 0 !important;
+        text-align: right !important;
+        direction: rtl !important;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-dotted-label-en {
+        direction: ltr !important;
+        text-align: left !important;
+        display: inline-block !important;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-dotted-comment,
+    .remarks--legacy-text-layout .remarks-legacy-dotted-comment-inner {
+        flex: 1 1 12rem !important;
+        min-width: 8rem !important;
+        text-align: left !important;
+        direction: ltr !important;
+        unicode-bidi: isolate !important;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-sign-col {
+        flex: 1 1 50% !important;
+        min-width: 0 !important;
+        text-align: center !important;
+        direction: ltr !important;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-sign-sig-above {
+        display: flex !important;
+        justify-content: center !important;
+        align-items: flex-end !important;
+        text-align: center !important;
+        min-height: 32px;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-sign-heading,
+    .remarks--legacy-text-layout .remarks-legacy-sign-heading-ar,
+    .remarks--legacy-text-layout .remarks-legacy-sign-heading-en,
+    .remarks--legacy-text-layout .remarks-legacy-sign-name,
+    .remarks--legacy-text-layout .remarks-legacy-date-line {
+        text-align: center !important;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-sign-heading-ar {
+        direction: rtl !important;
+        display: block !important;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-sign-heading-en {
+        direction: ltr !important;
+        display: block !important;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-signature-img {
+        display: block !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        max-height: 28px !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+
+    /* Dompdf + browser PDF: flex row can collapse; float two signature columns */
+    body.ect-pdf-dompdf .remarks--legacy-text-layout .remarks-legacy-signatures,
+    body.ect-pdf-browser .remarks--legacy-text-layout .remarks-legacy-signatures {
+        display: block !important;
+        width: 100% !important;
+    }
+
+    body.ect-pdf-dompdf .remarks--legacy-text-layout .remarks-legacy-sign-col,
+    body.ect-pdf-browser .remarks--legacy-text-layout .remarks-legacy-sign-col {
+        float: right !important;
+        display: block !important;
+        flex: none !important;
+        width: 48% !important;
+        min-width: 100px !important;
+        max-width: 49% !important;
+        box-sizing: border-box !important;
+        margin-left: 2% !important;
+        margin-right: 0 !important;
+        text-align: center !important;
+    }
+
+    body.ect-pdf-dompdf .remarks--legacy-text-layout .remarks-legacy-sign-col--teacher,
+    body.ect-pdf-browser .remarks--legacy-text-layout .remarks-legacy-sign-col--teacher {
+        float: left !important;
+        margin-left: 0 !important;
+    }
+
+    body.ect-pdf-dompdf .remarks--legacy-text-layout .remarks-legacy-signatures::after,
+    body.ect-pdf-browser .remarks--legacy-text-layout .remarks-legacy-signatures::after {
+        content: "" !important;
+        display: table !important;
+        clear: both !important;
+    }
+
+    body.ect-pdf-dompdf .remarks--legacy-text-layout .remarks-legacy-sign-sig-above,
+    body.ect-pdf-browser .remarks--legacy-text-layout .remarks-legacy-sign-sig-above {
+        display: block !important;
+        text-align: center !important;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-sign-heading {
+        font-size: inherit;
+    }
+
+    .remarks--legacy-text-layout .remarks-legacy-sign-name,
+    .remarks--legacy-text-layout .remarks-legacy-date-line {
+        font-size: inherit;
+    }
+
     img {
         max-width: 100%;
         height: auto;
@@ -317,20 +941,38 @@
         width: 60px !important;
         height: 30px !important;
         object-fit: contain !important;
-        border: 1px solid #ddd !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
     }
 
-    img[alt="Student Image"],
-    img[alt*="Student Photo"],
-    img[alt*="student photo"] {
-        width: 80px !important;
-        height: 80px !important;
+    /* Arabic table remarks + any inline border on class */
+    .result_body img.signature-image,
+    .result_body.rtl-layout img[alt="توقيع المعلم/المعلمة"],
+    .result_body.rtl-layout img[alt="توقيع المدير"] {
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+
+    .student-details-table img[alt="Student Image"],
+    .student-details-table img[alt*="Student Photo"],
+    .student-details-table img[alt*="student photo"] {
+        width: 72px !important;
+        height: 72px !important;
         object-fit: contain !important;
         border: 1px solid #ccc !important;
         border-radius: 4px !important;
     }
 
-    /* Status indicators */
+    .bos-legacy-student-photo img,
+    .bos-legacy-student-photo img.student-photo {
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+    }
+
     .passed {
         color: #28a745;
         font-weight: bold;
@@ -341,59 +983,172 @@
         font-weight: bold;
     }
 
-    /* Hide print buttons and scroll indicators */
     .no_print {
         display: none !important;
     }
-    
+
     .grade-sheet::before {
         display: none !important;
     }
 
-    /* Ensure proper page breaks */
-    .result_body {
-        page-break-after: avoid !important;
-        page-break-inside: avoid !important;
+    /* Allow page breaks so content is not clipped (second sheet if needed) */
+    .result_body,
+    .results-container,
+    .grade-sheet,
+    .skills,
+    .remarks {
+        page-break-inside: auto;
+        break-inside: auto;
     }
 
-    /* Prevent orphaned content */
-    * {
-        page-break-after: avoid !important;
-        page-break-before: avoid !important;
+    table {
+        page-break-inside: auto;
     }
 
-    /* Force single page */
-    body {
-        page-break-after: avoid !important;
+    /* avoid: on every row can confuse Edge/Chromium and yield an extra blank page */
+    tr {
+        page-break-inside: auto;
+        break-inside: auto;
     }
-    
-    /* Aggressive single page enforcement */
-    .result_body {
-        height: 277mm !important; /* A4 height minus margins */
-        max-height: 277mm !important;
-        overflow: hidden !important;
-        transform: scale(0.95) !important;
-        transform-origin: top center !important;
+
+    /* -------------------------------------------------------------------------
+     * Override Educare core results.css @media print (absolute + width:90%, etc.)
+     * ------------------------------------------------------------------------- */
+    body,
+    html {
+        width: 100% !important;
+        min-width: 100% !important;
+        max-width: 100% !important;
+        /* Let report card pt rules match screen; avoid Educare print 11px skewing the layout */
+        font-size: inherit !important;
     }
-    
-    /* Remove any trailing content that could cause page breaks */
-    .result_body::after {
-        content: "" !important;
-        display: block !important;
-        clear: both !important;
+
+    #educareResults,
+    #educareResults.educare_results,
+    .educare_results {
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-height: 0 !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        visibility: visible !important;
+    }
+
+    .educare_results .result_body,
+    .educare_results .results-container,
+    #educareResults .result_body,
+    #educareResults .result_body.rtl-layout,
+    #educareResults .results-container {
+        position: static !important;
+        top: auto !important;
+        left: auto !important;
+        right: auto !important;
+        bottom: auto !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        margin: 0 auto !important;
+        padding: 0 !important;
+        transform: none !important;
+        min-height: 0 !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        visibility: visible !important;
+    }
+
+    /*
+     * Educare results.css @media print sets table, td, th { white-space: nowrap }.
+     * Mirror report-card-style.css: grade sheet uses nowrap on base td, then normal on key rows/columns.
+     */
+    .result_body table td,
+    .result_body table th {
+        white-space: normal !important;
+    }
+
+    .result_body .grade-sheet td {
+        white-space: nowrap !important;
+    }
+
+    .result_body .grade-sheet table tr:nth-child(2) td,
+    .result_body .grade-sheet table td:nth-child(2),
+    .result_body .grade-sheet table tr:nth-child(n+3) td {
+        white-space: normal !important;
+    }
+
+    .skills table.skills-table th,
+    .skills table.skills-table td {
+        padding: 2px 4px;
+        line-height: 1.1;
+        vertical-align: middle;
+    }
+
+    /* Ignore any inline forced page breaks (legacy templates) */
+    div[style*="page-break-before"],
+    div[style*="page-break-after"] {
+        display: none !important;
         height: 0 !important;
         margin: 0 !important;
         padding: 0 !important;
-        page-break-after: avoid !important;
+        page-break-before: auto !important;
+        page-break-after: auto !important;
     }
-    
-    /* Ensure no elements can create page breaks */
-    .result_body * {
-        page-break-after: avoid !important;
-        page-break-before: avoid !important;
-        page-break-inside: avoid !important;
-        break-after: avoid !important;
-        break-before: avoid !important;
-        break-inside: avoid !important;
+
+    /* HMIS Arabic RTL print/PDF — compact single-page typography (non-legacy cards only) */
+    :root {
+        --ect-report-font-size: 11px;
+    }
+
+    .result_body.rtl-layout .results-container:not(.bos-legacy-results),
+    .result_body.rtl-layout .results-container:not(.bos-legacy-results) table td,
+    .result_body.rtl-layout .results-container:not(.bos-legacy-results) table th {
+        font-family: var(--ect-report-font-stack-arabic, 'XB Riyaz', 'DejaVu Sans Condensed', 'DejaVu Sans', Tahoma, sans-serif) !important;
+        font-size: var(--ect-report-font-size, 11px) !important;
+    }
+
+    .result_body.rtl-layout .results-container:not(.bos-legacy-results) .grade-sheet table tr:first-child td,
+    .result_body.rtl-layout .results-container:not(.bos-legacy-results) .grade-sheet table tr:nth-child(2) td,
+    .result_body.rtl-layout .results-container:not(.bos-legacy-results) .skills .skills-table tr:first-child td,
+    .result_body.rtl-layout .results-container:not(.bos-legacy-results) .skills .skills-table tr:nth-child(2) td,
+    .result_body.rtl-layout .results-container:not(.bos-legacy-results) .overview td[colspan="6"],
+    .result_body.rtl-layout .results-container:not(.bos-legacy-results) .overview td[style*="background-color: #6D1B72"],
+    .result_body.rtl-layout .results-container:not(.bos-legacy-results) .remarks table tr:first-child td,
+    .result_body.rtl-layout .results-container:not(.bos-legacy-results) td[style*="background-color"] {
+        font-size: 10px !important;
+        font-weight: 700 !important;
+    }
+
+    .result_body.rtl-layout .results-container:not(.bos-legacy-results) .grade-sheet table tr:nth-child(2) td {
+        background: transparent !important;
+        background-image: none !important;
+        color: #000 !important;
+        box-shadow: none !important;
+    }
+
+    .result_body.rtl-layout .results-container:not(.bos-legacy-results) .grading-key--text-block .grading-key-inline-body {
+        font-size: 10px !important;
+        font-weight: 700 !important;
+    }
+
+    /* BOS legacy HMIS: Times New Roman for Arabic (matches /results screen) */
+    .result_body.rtl-layout .results-container.bos-legacy-results,
+    .result_body.rtl-layout .results-container.bos-legacy-results *,
+    .result_body.rtl-layout .results-container.bos-legacy-results table td,
+    .result_body.rtl-layout .results-container.bos-legacy-results table th {
+        font-family: 'Times New Roman', Times, serif !important;
+    }
+
+    .results-container.bos-legacy-results .grade-sheet table tr:nth-child(2) td,
+    .results-container.bos-legacy-results .skills table,
+    .results-container.bos-legacy-results .skills table th,
+    .results-container.bos-legacy-results .skills table td {
+        font-size: 9px !important;
+    }
+
+    .results-container.bos-legacy-results .grading-key--text-block .grading-key-inline-body,
+    .results-container.bos-legacy-results .remarks--legacy-text-layout {
+        font-size: 8.5pt !important;
     }
 }

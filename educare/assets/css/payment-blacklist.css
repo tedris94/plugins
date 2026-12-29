@@ -1,0 +1,159 @@
+.educare-payment-blacklist-wrap {
+	max-width: 1200px;
+}
+
+.educare-pb-grid {
+	display: grid;
+	grid-template-columns: 1.4fr 1fr;
+	gap: 20px;
+	margin: 20px 0;
+}
+
+@media (max-width: 960px) {
+	.educare-pb-grid {
+		grid-template-columns: 1fr;
+	}
+}
+
+.educare-pb-card {
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	padding: 20px 22px;
+	margin-bottom: 20px;
+	box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+
+.educare-pb-card h2 {
+	margin-top: 0;
+	padding-bottom: 8px;
+	border-bottom: 1px solid #eee;
+}
+
+.educare-pb-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 16px;
+	align-items: flex-end;
+	margin-bottom: 16px;
+}
+
+.educare-pb-filters label {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 140px;
+}
+
+.educare-pb-filters label span {
+	font-weight: 600;
+	font-size: 12px;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+	color: #50575e;
+}
+
+.educare-pb-filters select {
+	min-width: 160px;
+}
+
+.educare-pb-status {
+	min-height: 1.4em;
+	margin-bottom: 10px;
+	color: #50575e;
+}
+
+.educare-pb-status.is-error {
+	color: #b32d2e;
+}
+
+.educare-pb-status.is-success {
+	color: #007017;
+}
+
+.educare-pb-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 10px;
+}
+
+.educare-pb-students-panel {
+	margin-top: 8px;
+}
+
+#educare-pb-students-table .check-column,
+#educare-pb-students-table td:first-child {
+	width: 36px;
+	text-align: center;
+}
+
+.educare-pb-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 3px;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.6;
+}
+
+.educare-pb-badge--blocked {
+	background: #fcf0f1;
+	color: #b32d2e;
+}
+
+.educare-pb-badge--ok {
+	background: #edfaef;
+	color: #007017;
+}
+
+.educare-pb-access {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 24px;
+}
+
+@media (max-width: 782px) {
+	.educare-pb-access {
+		grid-template-columns: 1fr;
+	}
+}
+
+.educare-pb-access fieldset {
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	padding: 12px 14px;
+	margin: 0;
+}
+
+.educare-pb-access legend {
+	font-weight: 600;
+	padding: 0 6px;
+}
+
+.educare-pb-access label {
+	display: block;
+	margin: 4px 0;
+}
+
+.educare-pb-users-select {
+	width: 100%;
+	min-height: 160px;
+}
+
+.educare-pb-count {
+	font-weight: 400;
+	color: #646970;
+	font-size: 0.85em;
+}
+
+#educare-pb-message {
+	width: 100%;
+}
+
+.educare-login-message--payment-blocked {
+	background: #fcf0f1 !important;
+	border-left: 4px solid #d63638 !important;
+	color: #1d2327 !important;
+}

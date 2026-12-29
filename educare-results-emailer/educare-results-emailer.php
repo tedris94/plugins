@@ -9,7 +9,7 @@
  * 
  * Plugin Name:     Educare Results Emailer
  * Plugin URI:      https://github.com/tedris94/plugins/tree/main/educare-results-emailer
- * Description:     Professional email automation addon for Educare plugin. Send student results to parents via email with PDF attachments, bulk email capabilities, and customizable templates with Elementor integration.
+ * Description:     Professional email and WhatsApp automation addon for Educare plugin. Send student results to parents via email and WhatsApp with PDF attachments, bulk messaging capabilities, and customizable templates with Elementor integration.
  * Version:         1.0.0
  * Author:          Hyperion Tech Hub (Idris Bala Usman)
  * Author URI:      https://github.com/tedris94
@@ -81,6 +81,7 @@ function educare_results_emailer_init() {
     // Include required files
     require_once EDUCARE_RESULTS_EMAILER_PATH . 'includes/class-educare-results-emailer.php';
     require_once EDUCARE_RESULTS_EMAILER_PATH . 'includes/class-educare-results-emailer-admin.php';
+    require_once EDUCARE_RESULTS_EMAILER_PATH . 'includes/class-educare-whatsapp-integration.php';
     
     // Initialize the plugin
     $plugin = new Educare_Results_Emailer();
@@ -103,6 +104,7 @@ function educare_results_emailer_init() {
     // Enqueue styles
     add_action('wp_enqueue_scripts', 'educare_results_emailer_enqueue_styles');
     add_action('elementor/editor/after_enqueue_styles', 'educare_results_emailer_enqueue_editor_styles');
+    add_action('admin_enqueue_scripts', 'educare_results_emailer_enqueue_whatsapp_styles');
 }
 add_action('plugins_loaded', 'educare_results_emailer_init');
 
@@ -140,6 +142,16 @@ function educare_results_emailer_enqueue_editor_styles() {
     );
 }
 
+// Enqueue WhatsApp styles
+function educare_results_emailer_enqueue_whatsapp_styles() {
+    wp_enqueue_style(
+        'educare-results-emailer-whatsapp',
+        EDUCARE_RESULTS_EMAILER_URL . 'assets/css/whatsapp-integration.css',
+        [],
+        EDUCARE_RESULTS_EMAILER_VERSION
+    );
+}
+
 // Add student_id query var
 function educare_results_emailer_add_query_vars($vars) {
     $vars[] = 'student_id';
@@ -147,17 +159,7 @@ function educare_results_emailer_add_query_vars($vars) {
 }
 add_filter('query_vars', 'educare_results_emailer_add_query_vars');
 
-// Handle student selection (WordPress.org compliant - using user meta instead of sessions)
-function educare_results_emailer_handle_student_selection() {
-    if (isset($_POST['student_id']) && wp_verify_nonce($_POST['_wpnonce'], 'student_selection')) {
-        $user_id = get_current_user_id();
-        if ($user_id) {
-            $student_id = absint($_POST['student_id']);
-            update_user_meta($user_id, 'selected_student_id', $student_id);
-        }
-    }
-}
-add_action('init', 'educare_results_emailer_handle_student_selection');
+
 
 // Register activation hook
 register_activation_hook(__FILE__, 'educare_results_emailer_activate');
@@ -171,6 +173,8 @@ function educare_results_emailer_activate() {
 // Register deactivation hook
 register_deactivation_hook(__FILE__, 'educare_results_emailer_deactivate');
 function educare_results_emailer_deactivate() {
-    // Clean up user meta data for selected students
-    delete_metadata('user', 0, 'selected_student_id', '', true);
+    // Clean up session data for selected students
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        unset($_SESSION['selected_student_id']);
+    }
 } 
